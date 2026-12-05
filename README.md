@@ -1,11 +1,11 @@
-# Fluvo — AI interview speaking practice
+# Fonvia — AI interview speaking practice
 
 Short, AI-powered mock interviews for first-time job seekers. Users answer real interview
 questions **out loud**, see a transcript, and get specific feedback on grammar, fluency,
 clarity, structure and relevance, plus a stronger version of their own answer. Then they
 retry and compare.
 
-> Formerly the working name "Fling". See [docs/NAMING.md](docs/NAMING.md) for the naming review.
+> Formerly the working names "Fling" and "Fluvo". See [docs/NAMING.md](docs/NAMING.md) for the naming review.
 
 ---
 

@@ -22,18 +22,20 @@ export const MARK_PATHS = [
 const mark = (fill, transform = "") =>
   `<g${transform ? ` transform="${transform}"` : ""} fill="${fill}">${MARK_PATHS.map((d) => `<path d="${d}"/>`).join("")}</g>`;
 
-// Custom angular wordmark "FLUVO" (unsheared 40-unit cap height, then leaned).
+// Custom angular wordmark "FONVIA" (unsheared 40-unit cap height, 9-unit strokes, then leaned).
 const LETTERS = [
   // F
   "M0 0H28L26 9H9V16H22V24H9V40H0Z",
-  // L
-  "M34 0H43V31H60V40H34Z",
-  // U
-  "M66 0H75V31H89V0H98V40H66Z",
-  // V
-  "M104 0H113L121 27L129 0H138L126 40H116Z",
   // O (counter cut with evenodd)
-  "M144 0H174V40H144ZM153 9V31H165V9Z",
+  "M34 0H64V40H34ZM43 9V31H55V9Z",
+  // N
+  "M70 0H79L93 24V0H102V40H93L79 16V40H70Z",
+  // V
+  "M108 0H117L125 27L133 0H142L130 40H120Z",
+  // I
+  "M148 0H157V40H148Z",
+  // A (counter cut with evenodd)
+  "M175 0H185L197 40H188L185.3 31H174.7L172 40H163ZM177.4 22H182.6L180 13.3Z",
 ];
 const wordmark = (fill, x, y, scale) =>
   `<g transform="translate(${x} ${y}) scale(${scale}) translate(9 0) skewX(-12)" fill="${fill}" fill-rule="evenodd">${LETTERS.map((d) => `<path d="${d}"/>`).join("")}</g>`;
