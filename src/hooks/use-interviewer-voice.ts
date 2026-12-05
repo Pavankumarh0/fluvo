@@ -8,6 +8,9 @@ export type VoiceRequest =
   | { kind: "line"; sessionId: string; lineId: LineId }
   | { kind: "question"; sessionId: string; questionId: string };
 
+/** Trailing silence (ms) skipped at the end of each clip; Sarvam clips end with ~200–350 ms of it. */
+const TAIL_TRIM_MS = 180;
+
 const keyOf = (r: VoiceRequest) => (r.kind === "line" ? `line:${r.lineId}` : `q:${r.questionId}`);
 
 /** 50 ms of silence, used to unlock audio playback inside the user's tap (iOS Safari). */
@@ -138,7 +141,15 @@ export function useInterviewerVoice() {
         setSpeaking(true);
         startMeter();
         // If playback is blocked, don't hang the interview — just move on (captions are on screen).
-        audio.play().catch(finish);
+        audio
+          .play()
+          .then(() => {
+            // TTS clips end with ~0.2–0.35 s of silence: hand the turn over just
+            // before it so replies feel immediate (the silent tail keeps playing).
+            const leftMs = (audio.duration - audio.currentTime) * 1000 - TAIL_TRIM_MS;
+            if (Number.isFinite(leftMs) && leftMs > 0) setTimeout(finish, leftMs);
+          })
+          .catch(finish);
       });
     },
     [fetchClip, startMeter, stopMeter],

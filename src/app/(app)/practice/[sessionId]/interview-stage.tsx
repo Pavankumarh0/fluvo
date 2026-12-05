@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { InlineError, Spinner } from "@/components/ui/states";
 import { INTERVIEWER, LINE_IDS, leadInFor, lineText, type LineId } from "@/config/interviewer";
 import { labelFor, ROLES, type RoleId } from "@/config/options";
-import { useCallAudio, type FinishedAnswer } from "@/hooks/use-call-audio";
+import { useCallAudio, type BargeMode, type FinishedAnswer } from "@/hooks/use-call-audio";
 import { useInterviewerVoice, type VoiceRequest } from "@/hooks/use-interviewer-voice";
 import { ClientApiError, api } from "@/lib/api-client";
 import { formatDuration } from "@/lib/format";
@@ -95,9 +95,10 @@ export function InterviewStage({
   /* ----------------------------- her turn ----------------------------- */
 
   /** She speaks; resolves "interrupted" if the candidate talked over her. */
-  async function her(req: VoiceRequest, text: string, { bargeable = true } = {}): Promise<"done" | "interrupted"> {
+  async function her(req: VoiceRequest, text: string, barge: BargeMode): Promise<"done" | "interrupted"> {
     mic.herTurn();
-    mic.setBargeIn(bargeable && current.current.interruptions < 3);
+    // Echo guard: if she keeps getting "interrupted", stop listening for barge-in this turn.
+    mic.setBargeIn(current.current.interruptions < 3 ? barge : "none");
     interrupted.current = false;
     if (!live()) return "done";
     setStage("her");
@@ -123,9 +124,9 @@ export function InterviewStage({
     if (!live()) return;
     setIndex(i);
     current.current = { i, elaborated: false, interruptions: 0, answering: false };
-    if (intro) await her(lineReq("intro"), lineText("intro", role), { bargeable: false });
+    if (intro) await her(lineReq("intro"), lineText("intro", role), "none");
     if (!live()) return;
-    await her(questionReq(i), questions[i].text); // talking over the question = starting the answer early
+    await her(questionReq(i), questions[i].text, "interrupt"); // talking over the question = starting the answer early
     if (!live()) return;
     // Warm the next turn while they answer.
     if (i + 1 < total) voice.prefetch(questionReq(i + 1));
@@ -147,7 +148,7 @@ export function InterviewStage({
 
   async function nudge() {
     if (!live() || !current.current.answering) return;
-    await her(lineReq("nudge"), lineText("nudge", role));
+    await her(lineReq("nudge"), lineText("nudge", role), "continue");
     giveFloor({ fresh: false });
   }
 
@@ -159,21 +160,23 @@ export function InterviewStage({
     // Very short answer: ask for more and keep the same recording going.
     if (!forced && speechMs < 4000 && !turn.elaborated) {
       turn.elaborated = true;
-      await her(lineReq("elaborate"), lineText("elaborate", role));
+      await her(lineReq("elaborate"), lineText("elaborate", role), "continue");
       return giveFloor({ fresh: false });
     }
 
     const isLast = turn.i === total - 1;
     const reaction: LineId = isLast ? "outro" : leadInFor(turn.i + 1, total, false);
-    const outcome = await her(lineReq(reaction), lineText(reaction, role));
+    const outcome = await her(lineReq(reaction), lineText(reaction, role), "continue");
     if (!live()) return;
     if (outcome === "interrupted") return giveFloor({ fresh: false }); // they weren't done
 
-    const answer = await mic.finishAnswer();
-    if (answer) submit(turn.i, answer);
-    if (!live()) return;
-    if (isLast) void wrapUp();
-    else void ask(turn.i + 1);
+    // Encode + upload in the background — the next question must not wait on it.
+    const i = turn.i;
+    const finishing = mic.finishAnswer().then((answer) => answer && submit(i, answer));
+    if (isLast) {
+      await finishing;
+      void wrapUp();
+    } else void ask(i + 1);
   }
 
   /* ------------------------ background pipeline ------------------------ */

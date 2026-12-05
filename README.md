@@ -10,9 +10,11 @@ retry and compare.
 - **Interview mode (default):** a phone call with **Asha**, an illustrated interviewer.
   - You tap the green call button once. After that, the mic stays open for the whole
     call and there are no buttons between turns.
-  - She asks each question aloud, with captions. When you pause (about 1.4 to 2 s,
-    with more patience early in an answer) she reacts straight away ("Thank you",
-    "Alright, let's move on…") and asks the next question.
+  - She asks each question aloud, with captions. When you pause (about 0.7 s once
+    you've given a real answer, 1.2 s early in an answer) she reacts straight away
+    with a short line ("Okay, got it.") and goes straight into the next question.
+    Her reaction starts within about 20 ms of the end of your turn, and there is no
+    gap between her reaction and the next question.
   - If you start talking over her, she stops. During her reaction, that means you
     carry on with the same answer. During a question, you start answering early.
   - Very short answers get "Could you tell me a little more?" and the recording

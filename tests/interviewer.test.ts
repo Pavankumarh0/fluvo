@@ -8,7 +8,7 @@ describe("interviewer lines", () => {
   });
   it("mentions the role in the intro", () => {
     expect(lineText("intro", "sales")).toContain("a sales role");
-    expect(lineText("intro", null)).toContain("this role");
+    expect(lineText("intro", null)).toContain("the role");
   });
   it("uses intro first, 'last' before the final question, acks in between", () => {
     expect(leadInFor(0, 5, true)).toBe("intro");
@@ -17,5 +17,13 @@ describe("interviewer lines", () => {
   });
   it("keeps lines short enough to stay cheap and cacheable", () => {
     for (const id of LINE_IDS) expect(lineText(id, "graduate").length).toBeLessThan(220);
+  });
+});
+
+describe("reaction lines stay short (they are spoken between every answer and question)", () => {
+  it("keeps acknowledgements to a few words", () => {
+    for (const id of ["ack1", "ack2", "ack3", "ack4", "last"] as const) {
+      expect(lineText(id, "sales").split(/\s+/).length).toBeLessThanOrEqual(6);
+    }
   });
 });

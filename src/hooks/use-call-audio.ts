@@ -36,13 +36,26 @@ type Mode = "off" | "her-turn" | "listening" | "paused";
 
 /** Mic level (0..1 after x4 gain) treated as speech. */
 const SPEECH_LEVEL = 0.12;
-/** Louder + sustained speech needed to interrupt the interviewer (guards against echo). */
-const BARGE_LEVEL = 0.28;
-const BARGE_MS = 450;
-/** Pause that ends a turn: more patience early in an answer, quicker once they've said a fair amount. */
-const SILENCE_SHORT_ANSWER_MS = 2000;
-const SILENCE_LONG_ANSWER_MS = 1400;
-const LONG_ANSWER_SPEECH_MS = 4000;
+/**
+ * Talking over the interviewer. "interrupt" (over a question) needs louder,
+ * longer speech so echo of her voice can't trigger it; "continue" (over a
+ * short reaction like "Thank you") is quicker, because then the candidate is
+ * just carrying on with the answer they hadn't finished.
+ */
+const BARGE = {
+  interrupt: { level: 0.28, ms: 450 },
+  continue: { level: 0.18, ms: 250 },
+} as const;
+export type BargeMode = "none" | keyof typeof BARGE;
+/**
+ * Pause that ends a turn. Phone-call turn gaps are well under a second, so
+ * once the candidate has said a fair amount we answer after ~0.7 s; early in
+ * an answer (still collecting thoughts) we wait a bit longer. A premature
+ * reaction is cheap: talking over it simply continues the answer.
+ */
+const SILENCE_SHORT_ANSWER_MS = 1200;
+const SILENCE_LONG_ANSWER_MS = 700;
+const LONG_ANSWER_SPEECH_MS = 3000;
 const MIN_SPEECH_FOR_TURN_MS = 600;
 const LONG_SILENCE_MS = 15000;
 
@@ -67,7 +80,7 @@ export function useCallAudio() {
   const events = useRef<CallEvents | null>(null);
   const modeRef = useRef<Mode>("off");
   const mutedRef = useRef(false);
-  const bargeEnabled = useRef(true);
+  const bargeMode = useRef<BargeMode>("interrupt");
   // Per-answer VAD bookkeeping (refs: read every frame, no re-render).
   const turn = useRef({ speechMs: 0, lastVoiceAt: 0, startedAt: 0, ended: false, nudged: false, bargeMs: 0, recordedMs: 0, segmentStart: 0 });
 
@@ -81,8 +94,8 @@ export function useCallAudio() {
     streamRef.current?.getAudioTracks().forEach((t) => (t.enabled = !m));
   }, []);
 
-  const setBargeIn = useCallback((enabled: boolean) => {
-    bargeEnabled.current = enabled;
+  const setBargeIn = useCallback((mode: BargeMode) => {
+    bargeMode.current = mode;
   }, []);
 
   /** Open the mic for the call. Throws an Error with a user-facing message. */
@@ -150,9 +163,10 @@ export function useCallAudio() {
           t.nudged = true;
           events.current?.onLongSilence();
         }
-      } else if (mode === "her-turn" && bargeEnabled.current) {
-        t.bargeMs = lvl > BARGE_LEVEL ? t.bargeMs + dt : Math.max(0, t.bargeMs - dt * 2);
-        if (t.bargeMs >= BARGE_MS) {
+      } else if (mode === "her-turn" && bargeMode.current !== "none") {
+        const b = BARGE[bargeMode.current];
+        t.bargeMs = lvl > b.level ? t.bargeMs + dt : Math.max(0, t.bargeMs - dt * 2);
+        if (t.bargeMs >= b.ms) {
           t.bargeMs = 0;
           events.current?.onBargeIn();
         }

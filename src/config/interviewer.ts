@@ -28,17 +28,17 @@ export type LineId = (typeof LINE_IDS)[number];
 export function lineText(id: LineId, role: RoleId | null | undefined): string {
   switch (id) {
     case "intro":
-      return `Hi, I'm ${INTERVIEWER.name}. I'll be interviewing you today for ${role ? ROLE_PHRASE[role] : "this role"}. Answer the way you would in a real interview, and take your time. Let's begin.`;
+      return `Hi, I'm ${INTERVIEWER.name}. Thanks for joining. This is your interview for ${role ? ROLE_PHRASE[role] : "the role"}, so let's get started.`;
     case "ack1":
       return "Thank you.";
     case "ack2":
-      return "Okay, thanks for sharing that.";
+      return "Okay, got it.";
     case "ack3":
-      return "Alright. Let's move on.";
+      return "Alright.";
     case "ack4":
-      return "Good, thank you.";
+      return "Great, thanks.";
     case "last":
-      return "Thank you. And here's my last question.";
+      return "Thanks. And my last question.";
     case "repeat":
       return "Sorry, I didn't quite catch that. Could you say that again?";
     case "elaborate":
