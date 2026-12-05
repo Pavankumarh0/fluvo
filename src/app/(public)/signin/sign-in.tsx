@@ -7,7 +7,7 @@ import { Logo } from "@/components/brand/logo";
 import { SetupNotice } from "@/components/setup-notice";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/ui/page-header";
-import { InlineError } from "@/components/ui/states";
+import { InlineError, Spinner } from "@/components/ui/states";
 
 type Mode = "signin" | "signup" | "reset";
 
@@ -92,6 +92,23 @@ export function SignIn() {
       {!auth.configured ? (
         <div className="mt-8">
           <SetupNotice />
+        </div>
+      ) : auth.user && !auth.profile ? (
+        // Signed in with Firebase, but the server profile hasn't loaded (yet).
+        <div className="mt-8 space-y-4" aria-live="polite">
+          {auth.profileError ? (
+            <>
+              <InlineError message={`You're signed in, but we couldn't load your profile: ${auth.profileError}`} />
+              <div className="grid grid-cols-2 gap-3">
+                <Button variant="secondary" onClick={() => void auth.signOut()}>Use another account</Button>
+                <Button onClick={() => void auth.refreshProfile()}>Try again</Button>
+              </div>
+            </>
+          ) : (
+            <p className="flex items-center gap-3 text-mist-300">
+              <Spinner size={18} /> Signing you in…
+            </p>
+          )}
         </div>
       ) : (
         <div className="mt-8 space-y-5">

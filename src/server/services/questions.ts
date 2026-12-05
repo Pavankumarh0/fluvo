@@ -84,7 +84,7 @@ async function getPool(role: RoleId, kind: "hr" | "role"): Promise<Question[]> {
       promptVersion: PROMPT_VERSION,
       updatedAt: FieldValue.serverTimestamp(),
       generatingUntil: FieldValue.delete(),
-    });
+    }, { merge: true }); // merge: replaces these fields (incl. questions), clears the lease
     return dedupe([...seed, ...generated]);
   } catch (err) {
     // Generation failure must never block practice: fall back to seed + any stale pool.

@@ -22,6 +22,9 @@ export async function requireUser(req: Request): Promise<AuthedUser> {
     decoded = await adminAuth().verifyIdToken(match[1]);
   } catch (err) {
     if (err instanceof ApiError) throw err; // e.g. Firebase Admin not configured
+    // Log the reason (code only, never the token) so auth failures are diagnosable.
+    const code = (err as { code?: string })?.code ?? "unknown";
+    console.warn(`[auth] ID token rejected: ${code} — ${err instanceof Error ? err.message.slice(0, 200) : ""}`);
     throw errors.unauthorized();
   }
   checkBurstLimit(decoded.uid);

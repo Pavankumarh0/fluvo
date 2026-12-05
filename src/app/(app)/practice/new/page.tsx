@@ -11,6 +11,10 @@ async function SetupWithParams({ searchParams }: { searchParams: PageProps<"/pra
   return <PracticeSetup initialType={first(q.type)} initialCount={first(q.count)} />;
 }
 
+// Auth-gated: RequireAuth renders a loader until the client knows the user, so this
+// segment is intentionally not in the prerendered shell (see docs/messages/instant-unrendered-segment).
+export const instant = false;
+
 export default function Page(props: PageProps<"/practice/new">) {
   return (
     <Suspense fallback={<LoadingScreen label="Loading" />}>
