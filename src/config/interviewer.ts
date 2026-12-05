@@ -22,7 +22,7 @@ const ROLE_PHRASE: Record<RoleId, string> = {
   graduate: "your first job",
 };
 
-export const LINE_IDS = ["intro", "ack1", "ack2", "ack3", "ack4", "last", "repeat", "elaborate", "outro"] as const;
+export const LINE_IDS = ["intro", "ack1", "ack2", "ack3", "ack4", "last", "repeat", "elaborate", "nudge", "outro"] as const;
 export type LineId = (typeof LINE_IDS)[number];
 
 export function lineText(id: LineId, role: RoleId | null | undefined): string {
@@ -43,6 +43,8 @@ export function lineText(id: LineId, role: RoleId | null | undefined): string {
       return "Sorry, I didn't quite catch that. Could you say that again?";
     case "elaborate":
       return "Could you tell me a little more about that?";
+    case "nudge":
+      return "Take your time. Whenever you're ready.";
     case "outro":
       return "That's all from my side. Thank you for your time today. Let's see how you did.";
   }

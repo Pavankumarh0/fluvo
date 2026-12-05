@@ -1,32 +1,28 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { InterviewerAvatar, InterviewerNameplate, type InterviewerMood } from "@/components/interviewer-avatar";
+import { InterviewerAvatar, type InterviewerMood } from "@/components/interviewer-avatar";
 import { Button } from "@/components/ui/button";
 import { InlineError, Spinner } from "@/components/ui/states";
-import { INTERVIEWER, leadInFor, lineText, type LineId } from "@/config/interviewer";
-import { RECORDING, type RoleId } from "@/config/options";
+import { INTERVIEWER, LINE_IDS, leadInFor, lineText, type LineId } from "@/config/interviewer";
+import { labelFor, ROLES, type RoleId } from "@/config/options";
+import { useCallAudio, type FinishedAnswer } from "@/hooks/use-call-audio";
 import { useInterviewerVoice, type VoiceRequest } from "@/hooks/use-interviewer-voice";
-import { useRecorder, type Recording } from "@/hooks/use-recorder";
-import { ClientApiError, api, errorMessage } from "@/lib/api-client";
+import { ClientApiError, api } from "@/lib/api-client";
 import { formatDuration } from "@/lib/format";
 import type { Attempt, SessionDetail } from "@/lib/types";
 
-type Stage = "ready" | "speaking" | "listening" | "thinking" | "error" | "wrapping";
-
-interface StageError {
-  message: string;
-  /** Re-send the same recording (network/server hiccup). */
-  resend?: () => void;
-}
+type Stage = "precall" | "connecting" | "her" | "you" | "wrapping" | "error";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Conversational interview: the interviewer asks each question aloud, the mic
- * opens when she finishes, the answer ends when the candidate pauses, and she
- * moves on. Scoring runs in the background; feedback is shown at the end.
+ * Phone-call style interview. The mic stays open for the whole call; the
+ * interviewer speaks, the candidate answers, she reacts the moment they pause
+ * and asks the next question — no buttons between turns. Candidates can talk
+ * over her (barge-in) to carry on an answer or start early. Answers upload and
+ * get scored in the background; feedback comes after the call.
  */
 export function InterviewStage({
   session,
@@ -43,313 +39,449 @@ export function InterviewStage({
   onFinished: () => void;
   onSwitchToCoach: () => void;
 }) {
+  const router = useRouter();
   const voice = useInterviewerVoice();
-  const recorder = useRecorder();
-  const [stage, setStage] = useState<Stage>("ready");
+  const mic = useCallAudio();
+  const [stage, setStage] = useState<Stage>("precall");
   const [index, setIndex] = useState(startIndex);
-  const [caption, setCaption] = useState<{ who: "interviewer" | "you"; text: string } | null>(null);
-  const [error, setError] = useState<StageError | null>(null);
+  const [caption, setCaption] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [voiceDown, setVoiceDown] = useState(false);
+  const [callSeconds, setCallSeconds] = useState(0);
   const [scored, setScored] = useState({ done: 0, total: 0 });
+  const [lost, setLost] = useState(0);
   const [answered, setAnswered] = useState<Set<string>>(
     () => new Set(session.attempts.filter((a) => a.status === "evaluated").map((a) => a.questionId)),
   );
 
-  const cancelled = useRef(false);
-  const evals = useRef<Promise<unknown>[]>([]);
   const questions = session.questions;
   const total = questions.length;
   const role: RoleId | null = session.role ?? null;
 
+  /** Mounted (false after unmount/hide). */
+  const alive = useRef(true);
+  /** The call is over (ended by the user or finished) — stop every turn-taking flow. */
+  const ended = useRef(false);
+  const live = () => alive.current && !ended.current;
+  const interrupted = useRef(false);
+  const current = useRef({ i: startIndex, elaborated: false, interruptions: 0, answering: false });
+  const pending = useRef<Promise<unknown>[]>([]);
+  const callStart = useRef(0);
+
   const lineReq = (lineId: LineId): VoiceRequest => ({ kind: "line", sessionId, lineId });
   const questionReq = (i: number): VoiceRequest => ({ kind: "question", sessionId, questionId: questions[i].id });
 
-  // Warm the first lines so the interview starts without a pause.
-  // Runs on every (re)mount — React dev double-mounts, and Next keeps hidden
-  // pages alive and re-shows them — so the flag must be reset here.
   useEffect(() => {
-    cancelled.current = false;
+    alive.current = true;
+    ended.current = false;
     voice.prefetch(lineReq("intro"));
     if (questions[startIndex]) voice.prefetch(questionReq(startIndex));
     return () => {
-      // Leaving (or hiding) mid-interview: stop the flow; resume from the start screen.
-      cancelled.current = true;
-      setStage("ready");
+      alive.current = false;
+      voice.stop();
+      mic.close();
+      setStage((s) => (s === "wrapping" ? s : "precall"));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount
   }, []);
 
-  /** Speak with captions; if the voice can't load, show the caption long enough to read. */
-  async function speak(req: VoiceRequest, text: string) {
-    setCaption({ who: "interviewer", text });
+  // Call timer.
+  useEffect(() => {
+    if (stage === "precall" || stage === "error") return;
+    const id = setInterval(() => setCallSeconds(Math.floor((Date.now() - callStart.current) / 1000)), 500);
+    return () => clearInterval(id);
+  }, [stage]);
+
+  /* ----------------------------- her turn ----------------------------- */
+
+  /** She speaks; resolves "interrupted" if the candidate talked over her. */
+  async function her(req: VoiceRequest, text: string, { bargeable = true } = {}): Promise<"done" | "interrupted"> {
+    mic.herTurn();
+    mic.setBargeIn(bargeable && current.current.interruptions < 3);
+    interrupted.current = false;
+    if (!live()) return "done";
+    setStage("her");
+    setCaption(text);
     try {
       await voice.say(req);
     } catch {
       setVoiceDown(true);
-      await sleep(1200 + text.length * 45);
+      await sleep(900 + text.length * 40);
     }
+    return interrupted.current ? "interrupted" : "done";
   }
 
-  async function ask(i: number, leadIn: LineId | null) {
-    if (cancelled.current) return;
+  function giveFloor({ fresh }: { fresh: boolean }) {
+    if (!live()) return;
+    current.current.answering = true;
+    if (fresh) mic.startAnswer();
+    else mic.resumeAnswer();
+    setStage("you");
+  }
+
+  async function ask(i: number, { intro = false } = {}) {
+    if (!live()) return;
     setIndex(i);
-    setError(null);
-    setStage("speaking");
-    if (leadIn) await speak(lineReq(leadIn), lineText(leadIn, role));
-    if (cancelled.current) return;
-    await speak(questionReq(i), questions[i].text);
-    if (cancelled.current) return;
-    // Prepare the next turn while the candidate answers.
-    if (i + 1 < total) {
-      voice.prefetch(lineReq(leadInFor(i + 1, total, false)));
-      voice.prefetch(questionReq(i + 1));
-    } else voice.prefetch(lineReq("outro"));
-    listen(i, 0);
+    current.current = { i, elaborated: false, interruptions: 0, answering: false };
+    if (intro) await her(lineReq("intro"), lineText("intro", role), { bargeable: false });
+    if (!live()) return;
+    await her(questionReq(i), questions[i].text); // talking over the question = starting the answer early
+    if (!live()) return;
+    // Warm the next turn while they answer.
+    if (i + 1 < total) voice.prefetch(questionReq(i + 1));
+    giveFloor({ fresh: true });
   }
 
-  function listen(i: number, retries: number) {
-    if (cancelled.current) return;
-    setStage("listening");
-    void recorder.start({
-      autoStop: { silenceMs: 2200, minSpeechMs: 1500 },
-      onDone: (res) => void handleAnswer(i, retries, res),
-    });
+  /* --------------------------- turn events --------------------------- */
+
+  mic.setEvents({
+    onBargeIn: () => {
+      if (!voice.speaking) return;
+      interrupted.current = true;
+      current.current.interruptions += 1;
+      voice.stop();
+    },
+    onLongSilence: () => void nudge(),
+    onEndOfTurn: (speechMs) => void endOfTurn(speechMs),
+  });
+
+  async function nudge() {
+    if (!live() || !current.current.answering) return;
+    await her(lineReq("nudge"), lineText("nudge", role));
+    giveFloor({ fresh: false });
   }
 
-  async function reprompt(i: number, retries: number, line: LineId) {
-    setStage("speaking");
-    await speak(lineReq(line), lineText(line, role));
-    listen(i, retries + 1);
-  }
+  async function endOfTurn(speechMs: number, { forced = false } = {}) {
+    const turn = current.current;
+    if (!live() || !turn.answering) return;
+    turn.answering = false;
 
-  async function handleAnswer(i: number, retries: number, res: { recording: Recording } | { error: string }) {
-    if (cancelled.current) return;
-    if ("error" in res) {
-      if (retries < 1 && /hear anything|empty/i.test(res.error)) return reprompt(i, retries, "repeat");
-      setError({ message: res.error });
-      setStage("error");
-      return;
+    // Very short answer: ask for more and keep the same recording going.
+    if (!forced && speechMs < 4000 && !turn.elaborated) {
+      turn.elaborated = true;
+      await her(lineReq("elaborate"), lineText("elaborate", role));
+      return giveFloor({ fresh: false });
     }
-    await send(i, retries, res.recording);
+
+    const isLast = turn.i === total - 1;
+    const reaction: LineId = isLast ? "outro" : leadInFor(turn.i + 1, total, false);
+    const outcome = await her(lineReq(reaction), lineText(reaction, role));
+    if (!live()) return;
+    if (outcome === "interrupted") return giveFloor({ fresh: false }); // they weren't done
+
+    const answer = await mic.finishAnswer();
+    if (answer) submit(turn.i, answer);
+    if (!live()) return;
+    if (isLast) void wrapUp();
+    else void ask(turn.i + 1);
   }
 
-  async function send(i: number, retries: number, recording: Recording) {
-    setStage("thinking");
-    setError(null);
-    setCaption(null);
-    const form = new FormData();
-    form.append("sessionId", sessionId);
-    form.append("questionId", questions[i].id);
-    form.append("audio", recording.wav, "answer.wav");
-    try {
-      const { attempt } = await api.upload<{ attempt: Attempt }>("/api/answers", form);
-      if (cancelled.current) return;
-      onAttempt(attempt);
-      setCaption({ who: "you", text: attempt.transcript });
-      setAnswered((s) => new Set(s).add(attempt.questionId));
-      evals.current.push(score(attempt));
-      setScored((s) => ({ ...s, total: s.total + 1 }));
-      await sleep(700);
-      if (i + 1 < total) await ask(i + 1, leadInFor(i + 1, total, false));
-      else await wrapUp();
-    } catch (err) {
-      if (cancelled.current) return;
-      const code = err instanceof ClientApiError ? err.code : "";
-      if (retries < 1 && ["too_short", "silent", "empty_transcript"].includes(code)) return reprompt(i, retries, "repeat");
-      if (retries < 1 && code === "too_few_words") return reprompt(i, retries, "elaborate");
-      if (err instanceof ClientApiError && err.status === 422) {
-        // Still unusable after a retry: move on like a real interviewer would.
-        if (i + 1 < total) return ask(i + 1, leadInFor(i + 1, total, false));
-        return wrapUp();
-      }
-      const canResend = !(err instanceof ClientApiError) || err.retryable || err.status === 0;
-      setError({ message: errorMessage(err), resend: canResend ? () => void send(i, retries, recording) : undefined });
-      setStage("error");
-    }
-  }
+  /* ------------------------ background pipeline ------------------------ */
 
-  async function score(a: Attempt) {
-    for (let tryNo = 0; tryNo < 2; tryNo++) {
-      try {
-        const { attempt } = await api.send<{ attempt: Attempt }>(`/api/answers/${a.id}/evaluate`, "POST", { sessionId });
-        onAttempt(attempt);
-        setScored((s) => ({ ...s, done: s.done + 1 }));
+  function submit(i: number, answer: FinishedAnswer) {
+    const questionId = questions[i].id;
+    setScored((s) => ({ ...s, total: s.total + 1 }));
+    const job = (async () => {
+      if (answer.peak < 0.01) {
+        setLost((n) => n + 1);
         return;
-      } catch {
-        await sleep(1500);
       }
-    }
-    setScored((s) => ({ ...s, done: s.done + 1 }));
+      let attempt: Attempt | null = null;
+      for (let n = 0; n < 3 && !attempt; n++) {
+        const form = new FormData();
+        form.append("sessionId", sessionId);
+        form.append("questionId", questionId);
+        form.append("audio", answer.wav, "answer.wav");
+        try {
+          attempt = (await api.upload<{ attempt: Attempt }>("/api/answers", form)).attempt;
+        } catch (err) {
+          const retryable = !(err instanceof ClientApiError) || err.retryable || err.status === 0;
+          if (!retryable) break;
+          await sleep(1500 * (n + 1));
+        }
+      }
+      if (!attempt) {
+        setLost((n) => n + 1);
+        return;
+      }
+      onAttempt(attempt);
+      setAnswered((s) => new Set(s).add(questionId));
+      for (let n = 0; n < 2; n++) {
+        try {
+          const { attempt: evaluated } = await api.send<{ attempt: Attempt }>(`/api/answers/${attempt.id}/evaluate`, "POST", { sessionId });
+          onAttempt(evaluated);
+          break;
+        } catch {
+          await sleep(1500);
+        }
+      }
+    })().finally(() => setScored((s) => ({ ...s, done: s.done + 1 })));
+    pending.current.push(job);
   }
 
   async function wrapUp() {
-    if (cancelled.current) return;
-    setStage("speaking");
-    await speak(lineReq("outro"), lineText("outro", role));
-    if (cancelled.current) return;
+    ended.current = true;
+    mic.close();
+    voice.stop();
     setStage("wrapping");
     setCaption(null);
-    await Promise.allSettled(evals.current);
+    await Promise.allSettled(pending.current);
     await api.send(`/api/sessions/${sessionId}/complete`, "POST").catch(() => {});
-    if (!cancelled.current) onFinished();
+    if (alive.current) onFinished();
   }
 
-  function begin() {
-    voice.unlock(); // inside the tap, so later playback is allowed
-    void ask(index, "intro");
+  /* ----------------------------- controls ----------------------------- */
+
+  async function startCall() {
+    voice.unlock(); // must run inside the tap
+    ended.current = false;
+    setStage("connecting");
+    setError(null);
+    for (const id of LINE_IDS) voice.prefetch(lineReq(id));
+    questions.forEach((_, i) => i >= startIndex && voice.prefetch(questionReq(i)));
+    try {
+      await mic.open();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "We couldn't start your microphone.");
+      setStage("error");
+      return;
+    }
+    callStart.current = Date.now();
+    setCallSeconds(0);
+    await sleep(400);
+    void ask(index, { intro: true });
+  }
+
+  function endCall() {
+    ended.current = true;
+    voice.stop();
+    mic.discardAnswer();
+    if (pending.current.length) void wrapUp();
+    else {
+      mic.close();
+      router.push("/home");
+    }
   }
 
   function repeatQuestion() {
-    recorder.reset();
-    void ask(index, null);
+    mic.discardAnswer();
+    current.current.answering = false;
+    void ask(index);
   }
 
-  function skipQuestion() {
-    recorder.reset();
-    voice.stop();
-    if (index + 1 < total) void ask(index + 1, leadInFor(index + 1, total, false));
-    else void wrapUp();
+  function doneTalking() {
+    void endOfTurn(Number.MAX_SAFE_INTEGER, { forced: true });
   }
 
-  const mood: InterviewerMood =
-    stage === "speaking" ? "speaking" : stage === "listening" ? "listening" : stage === "thinking" || stage === "wrapping" ? "thinking" : "idle";
-  const status =
-    stage === "ready"
-      ? "Ready when you are"
-      : stage === "speaking"
-        ? "Speaking…"
-        : stage === "listening"
-          ? recorder.state === "requesting"
-            ? "Waiting for microphone access…"
-            : recorder.speaking
-              ? "Listening…"
-              : "Your turn — answer out loud"
-          : stage === "thinking"
-            ? "Taking notes…"
-            : stage === "wrapping"
-              ? `Scoring your answers… ${Math.min(scored.done, scored.total)}/${scored.total}`
-              : "Paused";
-  const canFinishEarly = stage === "listening" && recorder.state === "recording" && recorder.elapsed >= RECORDING.minSeconds;
+  /* ------------------------------- view ------------------------------- */
+
+  const mood: InterviewerMood = stage === "her" ? "speaking" : stage === "you" ? "listening" : stage === "wrapping" || stage === "connecting" ? "thinking" : "idle";
+  const roleLabel = role ? labelFor(ROLES, role) : "Interview";
+  const remaining = total - startIndex;
+
+  if (stage === "precall" || stage === "error") {
+    return (
+      <div className="flex min-h-[calc(100dvh-7rem)] flex-col items-center pb-6 pt-6 text-center animate-fade-up">
+        <InterviewerAvatar mood="idle" size={190} />
+        <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-lime-400">{roleLabel} interview call</p>
+        <h1 className="mt-2 font-display text-[1.8rem] font-extrabold leading-tight text-white">
+          {startIndex > 0 ? `Continue your call with ${INTERVIEWER.name}` : `Call with ${INTERVIEWER.name}`}
+        </h1>
+        <p className="mt-1 text-mist-400">
+          {INTERVIEWER.title} · {remaining} question{remaining === 1 ? "" : "s"} · about {Math.max(2, remaining * 2)} min
+        </p>
+        <ul className="mt-6 w-full max-w-sm space-y-2.5 rounded-[var(--radius-card)] border border-navy-700 bg-navy-850 p-5 text-left text-sm text-mist-200">
+          <li>📞 It works like a phone call: she talks, you answer, no buttons.</li>
+          <li>⏸️ When you pause, she&apos;ll respond. Keep talking if you&apos;re not done.</li>
+          <li>🎧 Headphones give the smoothest call.</li>
+          <li>📊 Scores and feedback arrive right after the call.</li>
+        </ul>
+        {error ? <div className="mt-4 w-full max-w-sm"><InlineError message={error} /></div> : null}
+        <div className="mt-auto w-full max-w-sm pt-8">
+          <button
+            type="button"
+            onClick={() => void startCall()}
+            className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#22C55E] text-white shadow-[0_18px_40px_-12px_rgb(34_197_94/0.8)] transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-lime-400"
+            aria-label={error ? "Try the call again" : "Start call"}
+          >
+            <PhoneIcon />
+          </button>
+          <p className="mt-3 font-semibold text-white">{error ? "Try again" : "Start call"}</p>
+          <button type="button" onClick={onSwitchToCoach} className="mt-6 text-sm text-mist-400 hover:text-white">
+            Prefer tap-to-record with feedback after each answer?
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex min-h-[calc(100dvh-7rem)] flex-col pb-6">
-      {/* Top bar */}
-      <div className="mb-4 flex items-center gap-3">
-        <Link href="/home" aria-label="End interview" className="flex h-10 w-10 items-center justify-center rounded-full bg-navy-800 text-white ring-1 ring-navy-600 hover:bg-navy-700">
-          ✕
-        </Link>
-        <div className="flex flex-1 gap-1.5" aria-hidden>
-          {questions.map((q, i) => (
-            <span key={q.id} className={`h-1.5 flex-1 rounded-full ${i === index && stage !== "ready" ? "bg-white" : answered.has(q.id) ? "bg-lime-400" : "bg-navy-700"}`} />
-          ))}
-        </div>
-        <span className="text-sm font-semibold text-mist-400">
-          {Math.min(index + 1, total)}/{total}
+    <div className="flex min-h-[calc(100dvh-7rem)] flex-col pb-4">
+      {/* Call header */}
+      <header className="flex items-center justify-between pt-1 text-sm">
+        <span className="flex items-center gap-2 font-semibold text-white">
+          <span className="h-2 w-2 rounded-full bg-[#22C55E] animate-pulse" aria-hidden />
+          <span className="tabular-nums" aria-label={`Call time ${formatDuration(callSeconds)}`}>{formatDuration(callSeconds)}</span>
         </span>
+        <span className="text-mist-400">
+          Question {Math.min(index + 1, total)} of {total}
+        </span>
+      </header>
+      <div className="mt-3 flex gap-1.5" aria-hidden>
+        {questions.map((q, i) => (
+          <span key={q.id} className={`h-1 flex-1 rounded-full ${answered.has(q.id) ? "bg-lime-400" : i === index ? "bg-white" : "bg-navy-700"}`} />
+        ))}
       </div>
 
       {/* Interviewer */}
-      <div className="pt-4">
-        <InterviewerAvatar mood={mood} voiceLevel={voice.level} micLevel={recorder.level} size={200} />
-        <InterviewerNameplate status={status} />
+      <div className="mt-8">
+        <InterviewerAvatar mood={mood} voiceLevel={voice.level} micLevel={mic.level} size={210} />
+        <div className="mt-4 text-center">
+          <p className="font-display text-xl font-bold text-white">{INTERVIEWER.name}</p>
+          <p className="mt-0.5 text-sm font-semibold text-lime-400" aria-live="polite">
+            {stage === "connecting"
+              ? "Connecting…"
+              : stage === "her"
+                ? "Speaking…"
+                : stage === "you"
+                  ? mic.muted
+                    ? "You're muted — she's waiting"
+                    : mic.voiced
+                      ? "Listening…"
+                      : "Your turn"
+                  : `Scoring your answers… ${Math.min(scored.done, scored.total)}/${scored.total}`}
+          </p>
+        </div>
       </div>
 
-      {/* Captions / stage content */}
+      {/* Caption / your-turn panel */}
       <div className="mt-6 flex-1">
-        {stage === "ready" ? (
-          <div className="space-y-5 text-center animate-fade-up">
-            <h1 className="font-display text-[1.7rem] font-extrabold leading-tight text-white text-balance">
-              {startIndex > 0 ? "Pick up where you left off" : `${INTERVIEWER.name} is ready to interview you`}
-            </h1>
-            <ul className="mx-auto max-w-sm space-y-2 text-left text-sm text-mist-300">
-              <li>🎧 She asks {total - startIndex} question{total - startIndex === 1 ? "" : "s"} out loud — headphones help.</li>
-              <li>🎙️ When she finishes, just start talking. No buttons needed.</li>
-              <li>⏸️ Pause for a couple of seconds when you&apos;re done and she&apos;ll move on.</li>
-              <li>📊 You&apos;ll get scores and feedback at the end.</li>
-            </ul>
-            <Button size="lg" className="w-full" onClick={begin}>Start interview</Button>
-            <button type="button" onClick={onSwitchToCoach} className="text-sm text-mist-400 hover:text-white">
-              Prefer tap-to-record with feedback after each answer?
-            </button>
+        {stage === "her" && caption ? (
+          <p key={caption} className="mx-auto max-w-sm text-center font-display text-[1.35rem] font-semibold leading-snug text-white text-balance animate-fade-up" aria-live="polite">
+            {caption}
+          </p>
+        ) : null}
+        {stage === "you" ? (
+          <div className="mx-auto max-w-sm text-center">
+            <p className="text-sm text-mist-400 text-balance">{questions[index]?.text}</p>
+            <Waveform level={mic.level} active={!mic.muted} />
+            <p className="font-display text-lg font-bold tabular-nums text-mist-200">{formatDuration(mic.answerElapsed)}</p>
+            <details className="mt-3 text-sm text-mist-400">
+              <summary className="cursor-pointer select-none text-mist-300">Need a hint?</summary>
+              <p className="mt-1">{questions[index]?.tip}</p>
+            </details>
           </div>
         ) : null}
-
-        {stage !== "ready" && caption ? (
-          <div
-            key={caption.text}
-            className={`rounded-[var(--radius-card)] p-5 animate-fade-up ${caption.who === "interviewer" ? "bg-white text-navy-900" : "border border-navy-700 bg-navy-850 text-mist-100"}`}
-            aria-live="polite"
-          >
-            <p className="text-xs font-bold uppercase tracking-widest opacity-60">{caption.who === "interviewer" ? INTERVIEWER.name : "You said"}</p>
-            <p className={caption.who === "interviewer" ? "mt-1.5 font-display text-xl font-bold leading-snug text-balance" : "mt-1.5 line-clamp-4 text-sm leading-relaxed"}>
-              {caption.text}
-            </p>
-          </div>
+        {stage === "wrapping" || stage === "connecting" ? (
+          <div className="flex justify-center pt-2"><Spinner size={22} /></div>
         ) : null}
-
-        {stage === "listening" && questions[index] ? (
-          <div className="mt-4 space-y-4 text-center">
-            <p className="text-sm text-mist-400">
-              <span className="font-semibold text-mist-200">Hint: </span>
-              {questions[index].tip}
-            </p>
-            {recorder.state === "recording" ? (
-              <p className="font-display text-2xl font-bold tabular-nums text-white">
-                {formatDuration(recorder.elapsed)}
-                <span className="text-base text-mist-500"> / {formatDuration(RECORDING.maxSeconds)}</span>
-              </p>
-            ) : recorder.state === "processing" ? (
-              <p className="flex items-center justify-center gap-2 text-mist-300"><Spinner size={16} /> Wrapping up your answer…</p>
-            ) : null}
-          </div>
+        {lost > 0 && stage === "wrapping" ? (
+          <p className="mt-3 text-center text-xs text-warning">{lost} answer{lost === 1 ? "" : "s"} couldn&apos;t be processed and won&apos;t be scored.</p>
         ) : null}
-
-        {stage === "thinking" || stage === "wrapping" ? (
-          <div className="iv-dots mt-4 flex justify-center gap-1.5" aria-hidden>
-            <span className="h-2 w-2 rounded-full bg-lime-400" />
-            <span className="h-2 w-2 rounded-full bg-lime-400" />
-            <span className="h-2 w-2 rounded-full bg-lime-400" />
-          </div>
-        ) : null}
-
-        {stage === "error" && error ? (
-          <div className="mt-4 space-y-3">
-            <InlineError message={error.message} />
-            <div className="grid grid-cols-2 gap-3">
-              {error.resend ? (
-                <Button onClick={error.resend}>Send again</Button>
-              ) : (
-                <Button onClick={() => listen(index, 1)}>Answer again</Button>
-              )}
-              <Button variant="secondary" onClick={skipQuestion}>Skip question</Button>
-            </div>
-          </div>
-        ) : null}
-
-        {voiceDown && stage !== "ready" ? (
+        {voiceDown ? (
           <p className="mt-3 text-center text-xs text-warning" role="status">
-            {INTERVIEWER.name}&apos;s voice couldn&apos;t load — read the question above and answer out loud.
+            {INTERVIEWER.name}&apos;s voice couldn&apos;t load — follow the captions and answer out loud.
           </p>
         ) : null}
       </div>
 
-      {/* Controls */}
-      {stage === "speaking" ? (
-        <div className="mt-4 text-center">
-          <button type="button" onClick={() => voice.stop()} className="text-sm text-mist-400 hover:text-white">Skip ▸</button>
+      {/* Call controls */}
+      {stage !== "wrapping" ? (
+        <div className="mt-4">
+          <div className="flex items-center justify-center gap-7">
+            <RoundButton label={mic.muted ? "Unmute" : "Mute"} onClick={() => mic.setMuted(!mic.muted)} active={mic.muted}>
+              <MicIcon off={mic.muted} />
+            </RoundButton>
+            <button
+              type="button"
+              onClick={endCall}
+              aria-label="End call"
+              className="flex h-16 w-16 items-center justify-center rounded-full bg-[#EF4444] text-white shadow-[0_14px_34px_-12px_rgb(239_68_68/0.85)] transition hover:scale-105"
+            >
+              <span className="rotate-[135deg]"><PhoneIcon /></span>
+            </button>
+            <RoundButton label="Done" onClick={doneTalking} disabled={stage !== "you"}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </RoundButton>
+          </div>
+          <div className="mt-3 flex justify-center gap-8 text-xs text-mist-400">
+            <span className="w-14 text-center">{mic.muted ? "Unmute" : "Mute"}</span>
+            <span className="w-16 text-center">End</span>
+            <span className="w-14 text-center">I&apos;m done</span>
+          </div>
+          {stage === "you" ? (
+            <div className="mt-3 text-center">
+              <button type="button" onClick={repeatQuestion} className="text-sm text-mist-400 hover:text-white">Ask that again</button>
+            </div>
+          ) : null}
         </div>
-      ) : null}
-      {stage === "listening" ? (
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <Button variant="secondary" onClick={repeatQuestion}>Repeat question</Button>
-          <Button onClick={recorder.stop} disabled={!canFinishEarly}>I&apos;m done</Button>
-        </div>
-      ) : null}
-      {stage === "listening" ? (
-        <div className="mt-3 text-center">
-          <button type="button" onClick={skipQuestion} className="text-sm text-mist-500 hover:text-mist-300">Skip this question</button>
-        </div>
-      ) : null}
+      ) : (
+        <Button variant="ghost" className="mx-auto" onClick={onFinished} disabled={scored.done < scored.total}>
+          {scored.done < scored.total ? "Almost there…" : "See results"}
+        </Button>
+      )}
     </div>
+  );
+}
+
+function RoundButton({
+  children,
+  label,
+  onClick,
+  active = false,
+  disabled = false,
+}: {
+  children: React.ReactNode;
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      aria-pressed={active || undefined}
+      className={`flex h-14 w-14 items-center justify-center rounded-full ring-1 transition disabled:opacity-40 ${
+        active ? "bg-white text-navy-900 ring-white" : "bg-navy-800 text-white ring-navy-600 hover:bg-navy-700"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Waveform({ level, active }: { level: number; active: boolean }) {
+  const bars = [0.35, 0.6, 0.9, 1, 0.8, 0.55, 0.3];
+  return (
+    <div className="my-5 flex h-12 items-center justify-center gap-1.5" aria-hidden>
+      {bars.map((w, i) => (
+        <span
+          key={i}
+          className="w-1.5 rounded-full bg-lime-400 transition-[height] duration-75"
+          style={{ height: `${active ? 6 + Math.min(1, level * 1.6) * 42 * w : 6}px`, opacity: active ? 1 : 0.35 }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function PhoneIcon() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z" />
+    </svg>
+  );
+}
+
+function MicIcon({ off }: { off: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21.5" />
+      {off ? <path d="M4 4l16 16" strokeWidth="2.4" /> : null}
+    </svg>
   );
 }

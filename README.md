@@ -7,16 +7,22 @@ retry and compare.
 
 ### Two practice modes
 
-- **Interview mode (default):** **Asha**, an illustrated interviewer, runs the interview
-  out loud.
-  - She asks each question aloud, with captions.
-  - The mic opens when she finishes. The answer ends when you pause for about 2
-    seconds after speaking, and you can also tap "I'm done".
-  - She acknowledges each answer and moves on. If an answer is silent she asks you to
-    repeat it, and if it's too short she asks you to say more, once each.
-  - Answers are scored in the background, and feedback appears at the end.
+- **Interview mode (default):** a phone call with **Asha**, an illustrated interviewer.
+  - You tap the green call button once. After that, the mic stays open for the whole
+    call and there are no buttons between turns.
+  - She asks each question aloud, with captions. When you pause (about 1.4 to 2 s,
+    with more patience early in an answer) she reacts straight away ("Thank you",
+    "Alright, let's move on…") and asks the next question.
+  - If you start talking over her, she stops. During her reaction, that means you
+    carry on with the same answer. During a question, you start answering early.
+  - Very short answers get "Could you tell me a little more?" and the recording
+    continues. A long silence gets "Take your time."
+  - Call controls: mute, end call, "I'm done" and "Ask that again".
+  - Answers upload and are scored in the background, and feedback appears right after
+    the call.
   - Her lines come from a fixed allowlist in `src/config/interviewer.ts`. The server
-    builds the text and caches the audio, which is shared across users.
+    builds the text and caches the audio, which is shared across users. The voice
+    activity engine is in `src/hooks/use-call-audio.ts`.
 - **Coach mode:** tap to record, listen back, then get feedback after each answer.
   Choose it from the interview start screen, or open any question from the summary.
 
