@@ -189,6 +189,19 @@ public/brand/       logo variants, symbol, app icon (SVG)   public/icons/  PWA P
 
 ## Deployment notes
 
+- **Vercel environment variables.** Copy every variable from `.env.local` into
+  Project → Settings → Environment Variables. Then redeploy, because `NEXT_PUBLIC_*`
+  values are baked in at build time.
+  - For the admin key, the simplest option is `FIREBASE_SERVICE_ACCOUNT`: paste the
+    whole service-account JSON file, either raw or base64. It replaces the three
+    `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` values.
+  - `FIREBASE_PRIVATE_KEY` also works. Wrapping quotes, literal `\n` and real line
+    breaks are all accepted.
+- **Check a deployment** by opening `/api/health?deep=1`. It reports any missing
+  variables, and it says whether Firestore and Auth accept the admin credentials.
+- **Firebase authorized domains.** Add the deployment domain under Authentication →
+  Settings → Authorized domains, or Google sign-in will fail there.
+
 - **Node runtime only.** Cache Components requires it.
 - **Upload size.** Answers are capped at 120 s, which is about 3.8 MB of WAV, under
   Vercel's 4.5 MB request body limit.

@@ -25,7 +25,7 @@ async function toError(res: Response): Promise<ClientApiError> {
     const body = (await res.json()) as ApiErrorBody;
     return new ClientApiError(res.status, body.error.code, body.error.message, Boolean(body.error.retryable));
   } catch {
-    return new ClientApiError(res.status, "http_error", "Something went wrong. Please try again.", res.status >= 500);
+    return new ClientApiError(res.status, "http_error", `Something went wrong (HTTP ${res.status}). Please try again.`, res.status >= 500);
   }
 }
 

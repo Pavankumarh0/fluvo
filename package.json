@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "brand": "node scripts/generate-brand.mjs",
-    "test:integration": "node --env-file=.env.local node_modules/vitest/vitest.mjs run --config vitest.integration.config.mts"
+    "test:integration": "node --env-file=.env.local node_modules/vitest/vitest.mjs run --config vitest.integration.config.mts",
+    "test:e2e": "node --env-file=.env.local node_modules/vitest/vitest.mjs run --config vitest.integration.config.mts tests/integration/e2e.int.ts"
   },
   "dependencies": {
     "firebase": "^13.4.0",

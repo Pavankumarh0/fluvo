@@ -49,6 +49,19 @@ function toResponse(err: unknown): Response {
   const msg = err instanceof Error ? err.message : String(err);
   // Log the message only — never request bodies, audio or credentials.
   console.error("[api] unhandled error:", msg);
+  if (/invalid_grant|UNAUTHENTICATED|PERMISSION_DENIED|private key|credential|DECODER routines/i.test(msg)) {
+    // Almost always a bad/mismatched service-account key in the deployment's env vars.
+    return Response.json(
+      {
+        error: {
+          code: "not_configured",
+          message: "The server can't reach the database (Firebase Admin credentials rejected). Check FIREBASE_* env vars and redeploy.",
+          retryable: false,
+        },
+      },
+      { status: 503 },
+    );
+  }
   return Response.json(
     { error: { code: "internal", message: "Something went wrong on our side. Please try again.", retryable: true } },
     { status: 500 },

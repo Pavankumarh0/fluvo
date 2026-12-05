@@ -75,7 +75,7 @@ export function missingServerConfig(): string[] {
   const missing: string[] = [];
   if (!serverEnv.openai.apiKey) missing.push("OPENAI_API_KEY");
   if (!serverEnv.sarvam.apiKey) missing.push("SARVAM_API_KEY");
-  if (!process.env.FIREBASE_PROJECT_ID && !process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+  if (!process.env.FIREBASE_PROJECT_ID && !process.env.FIREBASE_SERVICE_ACCOUNT && !process.env.GOOGLE_APPLICATION_CREDENTIALS) {
     missing.push("FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY");
   }
   return missing;
