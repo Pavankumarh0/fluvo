@@ -1,5 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { lineText, type LineId } from "@/config/interviewer";
+import type { RoleId } from "@/config/options";
 import type { Evaluation, Question } from "@/lib/types";
 import { adminBucket, adminDb, hasBucket } from "../firebase-admin";
 import { errors } from "../http";
@@ -8,17 +10,29 @@ import { consumeQuota, refundQuota } from "../rate-limit";
 import { recordUsage } from "../usage";
 import { refs } from "./store";
 
-export type SpeechKind = "question" | "feedback" | "example";
+export type SpeechKind = "question" | "feedback" | "example" | "line";
+
+export interface SpeechInput {
+  kind: SpeechKind;
+  sessionId: string;
+  questionId?: string;
+  attemptId?: string;
+  lineId?: LineId;
+}
 
 /**
  * Builds the text to speak on the server from stored data. The browser can
  * only say *what* to read (a question or an evaluation), never send arbitrary
  * text — this keeps TTS spend bounded and cacheable.
  */
-async function resolveText(
-  uid: string,
-  input: { kind: SpeechKind; sessionId: string; questionId?: string; attemptId?: string },
-): Promise<string> {
+async function resolveText(uid: string, input: SpeechInput): Promise<string> {
+  if (input.kind === "line") {
+    // Fixed interviewer lines; only the intro varies (by the session's role).
+    if (!input.lineId) throw errors.badRequest("lineId is required.");
+    const snap = await refs.session(uid, input.sessionId).get();
+    if (!snap.exists) throw errors.notFound("Practice session");
+    return lineText(input.lineId, snap.get("role") as RoleId | undefined);
+  }
   if (input.kind === "question") {
     const snap = await refs.session(uid, input.sessionId).get();
     const q = ((snap.get("questions") as Question[] | undefined) ?? []).find((x) => x.id === input.questionId);
@@ -42,7 +56,7 @@ async function resolveText(
 
 export async function speak(
   uid: string,
-  input: { kind: SpeechKind; sessionId: string; questionId?: string; attemptId?: string },
+  input: SpeechInput,
 ): Promise<{ audio: Buffer; mimeType: string; cached: boolean }> {
   const provider = tts();
   if (!provider.isConfigured()) throw errors.notConfigured("Text-to-speech");

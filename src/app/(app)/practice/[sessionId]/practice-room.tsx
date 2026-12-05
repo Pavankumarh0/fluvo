@@ -15,6 +15,7 @@ import { useSpeech } from "@/hooks/use-speech";
 import { ClientApiError, api, errorMessage } from "@/lib/api-client";
 import { formatDuration } from "@/lib/format";
 import type { Attempt, SessionDetail } from "@/lib/types";
+import { InterviewStage } from "./interview-stage";
 
 type Phase = "answer" | "transcribing" | "evaluating" | "feedback" | "summary";
 
@@ -55,6 +56,8 @@ function Room({ initial, sessionId }: { initial: SessionDetail; sessionId: strin
   const [submitError, setSubmitError] = useState<{ message: string; canResubmit: boolean } | null>(null);
   const [evalError, setEvalError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
+  // Conversational interview by default; "coach" = tap-to-record with feedback after each answer.
+  const [mode, setMode] = useState<"interview" | "coach">(() => (firstUnanswered(initial) === -1 ? "coach" : "interview"));
   const recorder = useRecorder();
   const speech = useSpeech();
 
@@ -113,6 +116,7 @@ function Room({ initial, sessionId }: { initial: SessionDetail; sessionId: strin
   }
 
   function goTo(i: number) {
+    setMode("coach");
     speech.stop();
     recorder.reset();
     setAttempt(null);
@@ -140,6 +144,20 @@ function Room({ initial, sessionId }: { initial: SessionDetail; sessionId: strin
     setFinishing(false);
     speech.stop();
     setPhase("summary");
+  }
+
+  /* ------------------------ Interview mode ------------------------ */
+  if (mode === "interview" && phase !== "summary") {
+    return (
+      <InterviewStage
+        session={session}
+        sessionId={sessionId}
+        startIndex={index}
+        onAttempt={upsertAttempt}
+        onFinished={() => setPhase("summary")}
+        onSwitchToCoach={() => setMode("coach")}
+      />
+    );
   }
 
   /* ---------------------------- Summary ---------------------------- */
@@ -269,7 +287,7 @@ function Room({ initial, sessionId }: { initial: SessionDetail; sessionId: strin
                 ) : null}
                 <button
                   type="button"
-                  onClick={recorder.state === "recording" ? (tooShort ? undefined : recorder.stop) : recorder.start}
+                  onClick={recorder.state === "recording" ? (tooShort ? undefined : recorder.stop) : () => void recorder.start()}
                   disabled={recorder.state === "requesting" || recorder.state === "processing"}
                   aria-label={recorder.state === "recording" ? "Stop recording" : "Start recording your answer"}
                   className={`relative flex h-32 w-32 items-center justify-center rounded-full transition-all duration-300 disabled:opacity-60 ${

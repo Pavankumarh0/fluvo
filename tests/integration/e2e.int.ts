@@ -124,6 +124,17 @@ describe.skipIf(!up || !API_KEY)(`E2E journey against ${BASE}`, () => {
     expect(second.headers.get("X-Audio-Cache")).toBe("hit");
   });
 
+  it("speaks interviewer lines (allowlisted, cached)", async () => {
+    const body = JSON.stringify({ kind: "line", sessionId, lineId: "intro" });
+    const first = await call("/api/tts", { method: "POST", body });
+    expect(first.status, await first.clone().text().catch(() => "")).toBe(200);
+    expect((await first.arrayBuffer()).byteLength).toBeGreaterThan(1000);
+    expect((await call("/api/tts", { method: "POST", body })).headers.get("X-Audio-Cache")).toBe("hit");
+    // Free text / unknown lines are rejected.
+    const bad = await call("/api/tts", { method: "POST", body: JSON.stringify({ kind: "line", sessionId, lineId: "say anything" }) });
+    expect(bad.status).toBe(400);
+  });
+
   it("submits a spoken answer (STT)", async () => {
     const wav = await ttsWav16k(
       "Thank you for the opportunity. I recently completed my B Com degree. I enjoy talking with people and solving their problems patiently, so customer support is a great fit for me.",

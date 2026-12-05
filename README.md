@@ -5,6 +5,21 @@ questions **out loud**, see a transcript, and get specific feedback on grammar, 
 clarity, structure and relevance, plus a stronger version of their own answer. Then they
 retry and compare.
 
+### Two practice modes
+
+- **Interview mode (default):** **Asha**, an illustrated interviewer, runs the interview
+  out loud.
+  - She asks each question aloud, with captions.
+  - The mic opens when she finishes. The answer ends when you pause for about 2
+    seconds after speaking, and you can also tap "I'm done".
+  - She acknowledges each answer and moves on. If an answer is silent she asks you to
+    repeat it, and if it's too short she asks you to say more, once each.
+  - Answers are scored in the background, and feedback appears at the end.
+  - Her lines come from a fixed allowlist in `src/config/interviewer.ts`. The server
+    builds the text and caches the audio, which is shared across users.
+- **Coach mode:** tap to record, listen back, then get feedback after each answer.
+  Choose it from the interview start screen, or open any question from the summary.
+
 > Formerly the working name "Fling". See [docs/NAMING.md](docs/NAMING.md) for the naming review.
 
 ---
