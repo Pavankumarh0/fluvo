@@ -1,4 +1,4 @@
-# Fluvo — AI interview speaking practice
+# Fluvoca — AI interview speaking practice
 
 Short, AI-powered mock interviews for first-time job seekers. Users answer real interview
 questions **out loud**, see a transcript, and get specific feedback on grammar, fluency,

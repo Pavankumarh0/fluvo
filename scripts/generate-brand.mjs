@@ -22,7 +22,7 @@ export const MARK_PATHS = [
 const mark = (fill, transform = "") =>
   `<g${transform ? ` transform="${transform}"` : ""} fill="${fill}">${MARK_PATHS.map((d) => `<path d="${d}"/>`).join("")}</g>`;
 
-// Custom angular wordmark "FLUVO" (unsheared 40-unit cap height, then leaned).
+// Custom angular wordmark "FLUVOCA" (unsheared 40-unit cap height, then leaned).
 const LETTERS = [
   // F
   "M0 0H28L26 9H9V16H22V24H9V40H0Z",
@@ -34,6 +34,10 @@ const LETTERS = [
   "M104 0H113L121 27L129 0H138L126 40H116Z",
   // O (counter cut with evenodd)
   "M144 0H174V40H144ZM153 9V31H165V9Z",
+  // C
+  "M180 0H210V9H189V31H210V40H180Z",
+  // A (angular, triangular counter cut with evenodd)
+  "M216 40L226 0H238L248 40H239L237 31H227L225 40ZM229 23H235L232 10Z",
 ];
 const wordmark = (fill, x, y, scale) =>
   `<g transform="translate(${x} ${y}) scale(${scale}) translate(9 0) skewX(-12)" fill="${fill}" fill-rule="evenodd">${LETTERS.map((d) => `<path d="${d}"/>`).join("")}</g>`;
@@ -69,23 +73,23 @@ out["brand/symbol-lime.svg"] = svg(64, 64, mark(LIME), "Symbol (for dark backgro
 out["brand/symbol-navy.svg"] = svg(64, 64, mark(NAVY), "Symbol (for light backgrounds)");
 // Primary horizontal logo: dark-background version (lime mark, white wordmark)
 out["brand/logo-dark-bg.svg"] = svg(
-  300,
+  360,
   72,
   `${mark(LIME, "translate(4 4) scale(1)")}${wordmark(WHITE, 84, 16, 1)}`,
   "Logo for dark backgrounds",
 );
 // Light-background version (navy mark + navy wordmark; lime would fail contrast on white)
 out["brand/logo-light-bg.svg"] = svg(
-  300,
+  360,
   72,
   `${mark(NAVY, "translate(4 4) scale(1)")}${wordmark(NAVY, 84, 16, 1)}`,
   "Logo for light backgrounds",
 );
 // Primary logo lockup on its own navy tile (social / docs)
 out["brand/logo-primary.svg"] = svg(
-  360,
+  420,
   120,
-  `<rect width="360" height="120" rx="24" fill="${NAVY}"/>${grid(360, LIME, 0.0)}${mark(LIME, "translate(28 28) scale(1)")}${wordmark(WHITE, 108, 40, 1)}`,
+  `<rect width="420" height="120" rx="24" fill="${NAVY}"/>${grid(360, LIME, 0.0)}${mark(LIME, "translate(28 28) scale(1)")}${wordmark(WHITE, 108, 40, 1)}`,
   "Primary logo",
 );
 out["brand/app-icon.svg"] = appIcon(512, 0.18);
