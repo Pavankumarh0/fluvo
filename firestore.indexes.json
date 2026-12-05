@@ -1,0 +1,20 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "attempts",
+      "fieldPath": "transcript",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "attempts",
+      "fieldPath": "evaluation",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "usageLog",
+      "fieldPath": "units",
+      "indexes": []
+    }
+  ]
+}

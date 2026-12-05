@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/* Design tokens                                                       */
+/* ------------------------------------------------------------------ */
+@theme {
+  --color-navy-950: #050820;
+  --color-navy-900: #080d2b; /* brand midnight */
+  --color-navy-850: #0c1236;
+  --color-navy-800: #111842;
+  --color-navy-700: #1a2257;
+  --color-navy-600: #273070;
+  --color-navy-500: #3a4488;
+  --color-lime-300: #dcff7a;
+  --color-lime-400: #c7ff26; /* brand neon lime */
+  --color-lime-500: #b0e612;
+  --color-mist-50: #f5f6fb;
+  --color-mist-100: #e9ebf5;
+  --color-mist-300: #b6bbd6;
+  --color-mist-400: #8d93b5; /* muted grey on navy, AA for body text at 16px */
+  --color-mist-500: #6c7298;
+  --color-periwinkle: #a9b4ff;
+  --color-sky: #8fe3ff;
+  --color-coral: #ff8a7a;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-danger: #ff6b6b;
+
+  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 1.75rem;
+
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
+  --animate-draw: draw 1.4s ease-out both;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse-ring {
+    0% { transform: scale(1); opacity: 0.55; }
+    100% { transform: scale(1.65); opacity: 0; }
+  }
+  @keyframes draw {
+    from { stroke-dashoffset: 400; }
+    to { stroke-dashoffset: 0; }
+  }
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--color-navy-900);
+  color: var(--color-mist-50);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Technical construction grid used as a subtle brand texture. */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(199 255 38 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(199 255 38 / 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-lime-400);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

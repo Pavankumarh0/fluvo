@@ -1,0 +1,13 @@
+rules_version = '2';
+
+// Answer recordings (users/{uid}/answers/...) and cached speech (tts-cache/...)
+// are written and read only by the server via the Admin SDK. Recordings are
+// streamed back to their owner through an authenticated API route, so no
+// object is ever publicly addressable and no download tokens are issued.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
