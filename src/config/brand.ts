@@ -3,7 +3,7 @@
  * only needs NEXT_PUBLIC_APP_NAME changed — no code edits.
  */
 export const BRAND = {
-  name: process.env.NEXT_PUBLIC_APP_NAME?.trim() || "Fonvia",
+  name: process.env.NEXT_PUBLIC_APP_NAME?.trim() || "Frio",
   tagline: "Speak better. Get hired.",
   description:
     "Short AI-powered interview practice for first-time job seekers. Answer real questions out loud and get clear, specific feedback.",
