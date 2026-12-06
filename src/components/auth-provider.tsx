@@ -53,12 +53,28 @@ export function authErrorMessage(err: unknown): string {
   return (code && AUTH_ERRORS[code]) || errorMessage(err);
 }
 
+/**
+ * Auth state shared across provider instances. Each product area (app, sign-in,
+ * onboarding) mounts its own provider so marketing pages never load Firebase;
+ * this cache makes moving between areas instant instead of re-initialising.
+ */
+const shared: { ready: boolean; user: User | null; profile: Profile | null } = { ready: false, user: null, profile: null };
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const configured = isFirebaseConfigured();
-  const [user, setUser] = useState<User | null>(null);
-  const [initialising, setInitialising] = useState(configured);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [user, setUserState] = useState<User | null>(() => shared.user);
+  const [initialising, setInitialising] = useState(() => configured && !shared.ready);
+  const [profile, setProfileState] = useState<Profile | null>(() => shared.profile);
   const [profileError, setProfileError] = useState<string | null>(null);
+
+  const setUser = useCallback((u: User | null) => {
+    shared.user = u;
+    setUserState(u);
+  }, []);
+  const setProfile = useCallback((p: Profile | null) => {
+    shared.profile = p;
+    setProfileState(p);
+  }, []);
 
   const refreshProfile = useCallback(async () => {
     try {
@@ -70,24 +86,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfileError(errorMessage(err));
       return null;
     }
-  }, []);
+  }, [setProfile]);
 
   useEffect(() => {
     const auth = firebaseAuth();
     if (!auth) return;
     return onAuthStateChanged(auth, async (u) => {
+      const sameUser = shared.ready && shared.user?.uid === u?.uid;
       setUser(u);
-      if (u) await refreshProfile();
-      else setProfile(null);
+      if (!u) setProfile(null);
+      else if (!(sameUser && shared.profile)) await refreshProfile();
+      shared.ready = true;
       setInitialising(false);
     });
-  }, [refreshProfile]);
+  }, [refreshProfile, setProfile, setUser]);
 
   const updateProfileData = useCallback(async (patch: Partial<Profile>) => {
     const { profile } = await api.send<{ profile: Profile }>("/api/profile", "PATCH", patch);
     setProfile(profile);
     return profile;
-  }, []);
+  }, [setProfile]);
 
   const value = useMemo<AuthContextValue>(() => {
     const auth = () => {

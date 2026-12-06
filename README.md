@@ -28,6 +28,17 @@ retry and compare.
 - **Coach mode:** tap to record, listen back, then get feedback after each answer.
   Choose it from the interview start screen, or open any question from the summary.
 
+### Marketing website and SEO
+
+- `/` is a static landing page in `src/app/(site)`. It doesn't load Firebase.
+- `/interview-practice` and `/interview-practice/{customer-support,sales,bpo,it-fresher,freshers}` are
+  role landing pages built from the seed questions, with FAQ and breadcrumb JSON-LD.
+- `/privacy` and `/terms` are plain-language pages. Have a lawyer review them before launch.
+- `sitemap.xml`, `robots.txt`, canonical URLs, Open Graph and Twitter cards and generated social
+  images (`opengraph-image.tsx`) are all included. App screens are `noindex` and disallowed in robots.
+- Set `NEXT_PUBLIC_SITE_URL` to the production domain so canonical URLs point to it.
+- Page copy lives in `src/config/site.ts`.
+
 > Formerly the working name "Fling". See [docs/NAMING.md](docs/NAMING.md) for the naming review.
 
 ---

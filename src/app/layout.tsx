@@ -1,17 +1,29 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope, Sora } from "next/font/google";
-import { AuthProvider } from "@/components/auth-provider";
 import { BRAND } from "@/config/brand";
+import { SITE } from "@/config/site";
 import "./globals.css";
 
 const sora = Sora({ variable: "--font-sora", subsets: ["latin"], weight: ["600", "700", "800"] });
 const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 export const metadata: Metadata = {
-  title: { default: `${BRAND.name} — ${BRAND.tagline}`, template: `%s · ${BRAND.name}` },
-  description: BRAND.description,
+  metadataBase: new URL(SITE.url),
+  title: { default: SITE.title, template: `%s | ${BRAND.name}` },
+  description: SITE.description,
   applicationName: BRAND.name,
+  keywords: [
+    "AI mock interview",
+    "interview practice",
+    "interview questions for freshers",
+    "spoken English practice",
+    "BPO interview preparation",
+    "HR interview questions",
+  ],
+  openGraph: { siteName: SITE.name, locale: SITE.locale, type: "website", title: SITE.title, description: SITE.description, url: "/" },
+  twitter: { card: "summary_large_image", title: SITE.title, description: SITE.description },
   appleWebApp: { capable: true, title: BRAND.name, statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
@@ -23,9 +35,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${sora.variable} ${manrope.variable} h-full antialiased`}>
+    <html lang="en-IN" className={`${sora.variable} ${manrope.variable} h-full antialiased`}>
       <body className="min-h-full">
-        <AuthProvider>{children}</AuthProvider>
+        {children}
       </body>
     </html>
   );
