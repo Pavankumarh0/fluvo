@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LogoMark } from "@/components/brand/logo";
-import { CallMock } from "@/components/site/call-mock";
+import { CountUp } from "@/components/motion/count-up";
+import { Marquee } from "@/components/motion/marquee";
+import { FeatureBento } from "@/components/site/feature-bento";
+import { LiveCallDemo } from "@/components/site/live-call-demo";
 import { BeforeAfter, CollegesStrip, Comparison } from "@/components/site/landing-extras";
 import { PricingCards } from "@/components/site/pricing-cards";
 import { Faq } from "@/components/site/faq";
@@ -9,7 +12,9 @@ import { JsonLd, faqJsonLd } from "@/components/site/json-ld";
 import { buttonClass } from "@/components/ui/button";
 import { BRAND } from "@/config/brand";
 import { INTERVIEWER } from "@/config/interviewer";
-import { HOME_FAQS, ROLE_PAGES, SITE } from "@/config/site";
+import { ROLES } from "@/config/options";
+import { HOME_FAQS, ROLE_PAGES, SITE, TESTIMONIALS } from "@/config/site";
+import { HR_SEED, ROLE_SEED } from "@/server/question-seed";
 
 export const metadata: Metadata = {
   title: { absolute: SITE.title },
@@ -35,38 +40,34 @@ const STEPS = [
   },
 ];
 
-const FEATURES = [
-  {
-    title: "Exact grammar fixes",
-    body: "Not “work on your grammar”. You see what you said, what to say instead, and why.",
-    icon: "M4 7h10M4 12h16M4 17h7M17 15l2 2 4-4",
-  },
-  {
-    title: "Fluency & filler words",
-    body: "Speaking pace and every “umm”, “basically” and “like” flagged in your transcript.",
-    icon: "M3 12h2l2-6 4 12 3-9 2 3h5",
-  },
-  {
-    title: "Answer structure",
-    body: "Coaching on a clear beginning, middle and end, using STAR for experience questions.",
-    icon: "M4 5h16v4H4zM4 11h10v4H4zM4 17h6v2H4z",
-  },
-  {
-    title: "A better version of your answer",
-    body: "Your own answer, rewritten stronger, in your words. Listen to it, then practise it.",
-    icon: "M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z",
-  },
-  {
-    title: "Progress you can see",
-    body: "Scores across sessions and the areas to focus on next, so every practice counts.",
-    icon: "M4 19V9M10 19V5M16 19v-7M22 19H2",
-  },
-  {
-    title: "Private by design",
-    body: "Voice only, no camera. Your practice history is visible only to you.",
-    icon: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
-  },
-];
+const QUESTION_BANK = [...HR_SEED, ...Object.values(ROLE_SEED).flat()];
+const ROTATING_ROLES = ["Support", "Sales", "BPO", "IT"];
+
+function Check() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-lime-400)" strokeWidth="3" aria-hidden>
+      <path d="M5 12l5 5 9-10" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Eyebrow({ children, dark = false }: { children: React.ReactNode; dark?: boolean }) {
+  return (
+    <p className={`inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-widest ${dark ? "text-navy-500" : "text-lime-400"}`}>
+      <span className={`h-px w-6 ${dark ? "bg-navy-500" : "bg-lime-400"}`} aria-hidden />
+      {children}
+    </p>
+  );
+}
+
+function QuestionChip({ text }: { text: string }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-navy-850 px-4 py-2 text-sm text-mist-300 ring-1 ring-navy-700">
+      <span className="size-1.5 rounded-full bg-lime-400" aria-hidden />
+      {text}
+    </span>
+  );
+}
 
 const PROBLEMS = [
   "You know the answer, but it comes out jumbled.",
@@ -102,53 +103,117 @@ export default function LandingPage() {
     inLanguage: "en-IN",
   };
 
+  const half = Math.ceil(QUESTION_BANK.length / 2);
+  const rowA = QUESTION_BANK.slice(0, half).map((q) => q.text);
+  const rowB = QUESTION_BANK.slice(half).map((q) => q.text);
+
   return (
     <>
       <JsonLd data={[orgLd, siteLd, appLd, faqJsonLd(HOME_FAQS)]} />
 
       {/* Hero */}
-      <section className="bg-grid relative overflow-hidden">
-        <div className="mx-auto grid max-w-6xl items-center gap-16 px-5 pb-36 pt-14 lg:grid-cols-[1.1fr_1fr] lg:pb-32 lg:pt-20">
-          <div className="animate-fade-up">
-            <p className="inline-flex items-center gap-2 rounded-full bg-navy-800 px-3 py-1.5 text-xs font-semibold text-lime-400 ring-1 ring-navy-600">
-              <span className="size-1.5 rounded-full bg-lime-400" /> AI mock interviews for freshers
-            </p>
-            <h1 className="text-balance mt-6 font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
-              Practise your interview out loud.{" "}
+      <section className="relative overflow-hidden">
+        <div className="aurora" aria-hidden />
+        <div className="bg-grid grid-fade absolute inset-0" aria-hidden />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-16 px-5 pb-28 pt-12 lg:grid-cols-[1.1fr_1fr] lg:pb-32 lg:pt-20">
+          <div className="min-w-0">
+            <Link
+              href="/signin"
+              className="animate-fade-up group inline-flex items-center gap-2 rounded-full bg-navy-800/80 py-1 pl-1 pr-3 text-xs font-semibold text-mist-100 ring-1 ring-navy-600 backdrop-blur transition hover:ring-lime-400/60"
+            >
+              <span className="rounded-full bg-lime-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-navy-900">New</span>
+              {INTERVIEWER.name} now asks follow-ups on your answers
+              <span className="transition-transform group-hover:translate-x-0.5" aria-hidden>→</span>
+            </Link>
+            <h1
+              className="animate-fade-up text-balance mt-6 font-display text-[2.6rem] font-extrabold leading-[1.04] tracking-tight text-white sm:text-6xl lg:text-[4.2rem]"
+              style={{ animationDelay: "80ms" }}
+            >
+              Practise your{" "}
+              <span className="relative inline-flex h-[1.08em] overflow-hidden align-bottom">
+                <span className="sr-only">interview</span>
+                <span className="word-cycle flex flex-col self-start text-lime-400" aria-hidden>
+                  {ROTATING_ROLES.map((r) => (
+                    <span key={r} className="block h-[1.08em] shrink-0 whitespace-nowrap">
+                      {r}
+                    </span>
+                  ))}
+                </span>
+              </span>
+              <br />
+              interview out loud.{" "}
               <span className="relative inline-block -rotate-1 rounded-xl bg-lime-400 px-3 text-navy-900">Get hired.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-mist-300">
-              {INTERVIEWER.name}, your AI interviewer, calls you with real interview questions. You answer like the real
-              thing, then get instant feedback on grammar, fluency and clarity, plus a stronger version of your own answer.
+            <p className="animate-fade-up mt-6 max-w-xl text-lg leading-relaxed text-mist-300" style={{ animationDelay: "160ms" }}>
+              {INTERVIEWER.name}, your AI interviewer, calls you with real questions, listens to your answers and asks
+              follow-ups like a real HR round. Then you get exact fixes for grammar, fluency and structure, plus a stronger
+              version of your own answer.
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link href="/signin" className={buttonClass("primary", "lg")}>
-                Start practising free
+            <div className="animate-fade-up mt-9 flex flex-wrap items-center gap-3" style={{ animationDelay: "240ms" }}>
+              <Link href="/signin" className={buttonClass("primary", "lg", "btn-sheen shadow-[0_18px_40px_-12px_rgb(199_255_38/0.6)]")}>
+                Start a free mock interview
               </Link>
               <Link href="#how-it-works" className={buttonClass("secondary", "lg")}>
                 See how it works
               </Link>
             </div>
-            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-mist-400">
+            <ul className="animate-fade-up mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-mist-400" style={{ animationDelay: "320ms" }}>
               {["Free to start", "No card needed", "Voice only, no camera", "Works on your phone"].map((t) => (
                 <li key={t} className="inline-flex items-center gap-2">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-lime-400)" strokeWidth="3" aria-hidden>
-                    <path d="M5 12l5 5 9-10" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <Check />
                   {t}
                 </li>
               ))}
             </ul>
           </div>
-          <CallMock />
+          <div className="animate-fade-up" style={{ animationDelay: "200ms" }}>
+            <LiveCallDemo />
+          </div>
+        </div>
+      </section>
+
+      {/* Question bank marquee */}
+      <section aria-labelledby="bank-h" className="border-y border-navy-800 bg-navy-950/60 py-8">
+        <h2 id="bank-h" className="mb-5 text-center text-xs font-semibold uppercase tracking-[0.2em] text-mist-500">
+          Real questions from HR and role rounds
+        </h2>
+        <div className="space-y-3">
+          <Marquee seconds={70}>
+            {rowA.map((t) => (
+              <QuestionChip key={t} text={t} />
+            ))}
+          </Marquee>
+          <Marquee seconds={80} reverse>
+            {rowB.map((t) => (
+              <QuestionChip key={t} text={t} />
+            ))}
+          </Marquee>
+        </div>
+      </section>
+
+      {/* Numbers (all true, from the product itself) */}
+      <section className="relative">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-px overflow-hidden px-5 py-16 md:grid-cols-4">
+          {[
+            { value: <CountUp value={QUESTION_BANK.length} />, label: "interview questions in the bank, plus follow-ups made for you" },
+            { value: <CountUp value={ROLES.length} />, label: "job roles covered, from support to sales and IT" },
+            { value: <CountUp value={5} />, label: "skills scored on every single answer" },
+            { value: <><CountUp value={10} /> min</>, label: "for a full mock interview call" },
+          ].map((s, i) => (
+            <div key={s.label} data-reveal style={{ ["--reveal-delay" as string]: `${i * 90}ms` }} className="px-4 py-6 text-center md:text-left">
+              <p className="font-display text-5xl font-extrabold tracking-tight text-white">{s.value}</p>
+              <p className="mx-auto mt-2 max-w-[22ch] text-sm leading-snug text-mist-400 md:mx-0">{s.label}</p>
+            </div>
+          ))}
         </div>
       </section>
 
       {/* Problem */}
       <section className="border-y border-navy-800 bg-navy-950">
-        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 lg:grid-cols-2">
-          <div>
-            <h2 className="text-balance font-display text-3xl font-bold text-white sm:text-4xl">
+        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-24 lg:grid-cols-2">
+          <div data-reveal>
+            <Eyebrow>The real problem</Eyebrow>
+            <h2 className="text-balance mt-3 font-display text-3xl font-bold text-white sm:text-[2.6rem] sm:leading-tight">
               Interviews don&apos;t test what you know. They test how you say it.
             </h2>
             <p className="mt-5 max-w-lg leading-relaxed text-mist-300">
@@ -158,9 +223,14 @@ export default function LandingPage() {
             </p>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2">
-            {PROBLEMS.map((p) => (
-              <li key={p} className="rounded-2xl bg-navy-850 p-5 text-mist-100 ring-1 ring-navy-700">
-                <span className="mb-3 block font-display text-2xl text-coral" aria-hidden>
+            {PROBLEMS.map((p, i) => (
+              <li
+                key={p}
+                data-reveal
+                style={{ ["--reveal-delay" as string]: `${i * 90}ms` }}
+                className="ring-gradient rounded-2xl bg-navy-850 p-5 text-mist-100 transition-transform duration-300 hover:-translate-y-1"
+              >
+                <span className="mb-3 block font-display text-3xl leading-none text-coral" aria-hidden>
                   “
                 </span>
                 {p}
@@ -173,17 +243,29 @@ export default function LandingPage() {
       <BeforeAfter />
 
       {/* How it works */}
-      <section id="how-it-works" className="scroll-mt-20">
+      <section id="how-it-works" className="relative scroll-mt-20 overflow-hidden">
         <div className="mx-auto max-w-6xl px-5 py-24">
-          <p className="text-sm font-semibold uppercase tracking-widest text-lime-400">How it works</p>
-          <h2 className="text-balance mt-3 max-w-2xl font-display text-3xl font-bold text-white sm:text-4xl">
-            A real interview rehearsal in under ten minutes
-          </h2>
-          <ol className="mt-12 grid gap-5 md:grid-cols-3">
-            {STEPS.map((s) => (
-              <li key={s.n} className="rounded-[var(--radius-card)] bg-navy-850 p-7 ring-1 ring-navy-700">
-                <span className="font-display text-sm font-bold text-lime-400">{s.n}</span>
-                <h3 className="mt-4 font-display text-xl font-bold text-white">{s.title}</h3>
+          <div data-reveal>
+            <Eyebrow>How it works</Eyebrow>
+            <h2 className="text-balance mt-3 max-w-2xl font-display text-3xl font-bold text-white sm:text-[2.6rem] sm:leading-tight">
+              A real interview rehearsal in under ten minutes
+            </h2>
+          </div>
+          <ol className="relative mt-14 grid gap-5 md:grid-cols-3">
+            <svg className="pointer-events-none absolute left-0 right-0 top-[34px] hidden h-2 w-full md:block" preserveAspectRatio="none" viewBox="0 0 100 2" aria-hidden>
+              <line data-reveal className="draw" style={{ ["--len" as string]: "100" }} x1="8" x2="92" y1="1" y2="1" stroke="var(--color-lime-400)" strokeOpacity="0.5" strokeWidth="0.4" strokeDasharray="100" vectorEffect="non-scaling-stroke" />
+            </svg>
+            {STEPS.map((s, i) => (
+              <li
+                key={s.n}
+                data-reveal
+                style={{ ["--reveal-delay" as string]: `${i * 150}ms` }}
+                className="ring-gradient relative rounded-[var(--radius-card)] bg-navy-850 p-7"
+              >
+                <span className="relative grid size-12 place-items-center rounded-2xl bg-lime-400 font-display text-sm font-extrabold text-navy-900 shadow-[0_0_0_6px_var(--color-navy-900)]">
+                  {s.n}
+                </span>
+                <h3 className="mt-5 font-display text-xl font-bold text-white">{s.title}</h3>
                 <p className="mt-3 leading-relaxed text-mist-300">{s.body}</p>
               </li>
             ))}
@@ -192,57 +274,74 @@ export default function LandingPage() {
       </section>
 
       {/* Features */}
-      <section id="features" className="scroll-mt-20 bg-mist-50 text-navy-900">
-        <div className="mx-auto max-w-6xl px-5 py-24">
-          <p className="text-sm font-semibold uppercase tracking-widest text-navy-500">Feedback that actually helps</p>
-          <h2 className="text-balance mt-3 max-w-2xl font-display text-3xl font-bold sm:text-4xl">
-            Know exactly what to fix after every answer
-          </h2>
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => (
-              <div key={f.title} className="rounded-[var(--radius-card)] bg-white p-7 shadow-[0_10px_30px_-18px_rgb(8_13_43/0.4)]">
-                <span className="grid size-11 place-items-center rounded-xl bg-navy-900 text-lime-400">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d={f.icon} />
-                  </svg>
-                </span>
-                <h3 className="mt-5 font-display text-lg font-bold">{f.title}</h3>
-                <p className="mt-2 leading-relaxed text-navy-600">{f.body}</p>
-              </div>
-            ))}
+      <section id="features" className="relative scroll-mt-20 overflow-hidden border-y border-navy-800 bg-navy-950">
+        <div className="aurora opacity-60" aria-hidden />
+        <div className="relative mx-auto max-w-6xl px-5 py-24">
+          <div data-reveal className="mb-12">
+            <Eyebrow>Feedback that actually helps</Eyebrow>
+            <h2 className="text-balance mt-3 max-w-2xl font-display text-3xl font-bold text-white sm:text-[2.6rem] sm:leading-tight">
+              Know exactly what to fix after every answer
+            </h2>
           </div>
-          <p className="mt-8 text-sm text-navy-500">
+          <FeatureBento />
+          <p className="mt-8 text-sm text-mist-500">
             Your accent, voice and personality are never scored, only the language and the answer.
           </p>
         </div>
       </section>
 
+      {TESTIMONIALS.length ? (
+        <section aria-labelledby="love-h" className="mx-auto max-w-6xl px-5 py-24">
+          <h2 id="love-h" data-reveal className="font-display text-3xl font-bold text-white sm:text-[2.6rem]">
+            What students say
+          </h2>
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            {TESTIMONIALS.map((t, i) => (
+              <figure key={t.name} data-reveal style={{ ["--reveal-delay" as string]: `${i * 100}ms` }} className="ring-gradient rounded-[var(--radius-card)] bg-navy-850 p-7">
+                <blockquote className="leading-relaxed text-mist-100">“{t.quote}”</blockquote>
+                <figcaption className="mt-5 text-sm">
+                  <span className="font-semibold text-white">{t.name}</span>
+                  <span className="text-mist-400"> · {t.detail}</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {/* Roles */}
       <section id="roles" className="scroll-mt-20">
         <div className="mx-auto max-w-6xl px-5 py-24">
-          <p className="text-sm font-semibold uppercase tracking-widest text-lime-400">Built for your first job</p>
-          <h2 className="text-balance mt-3 max-w-2xl font-display text-3xl font-bold text-white sm:text-4xl">
-            Questions for the role you&apos;re applying to
-          </h2>
+          <div data-reveal>
+            <Eyebrow>Built for your first job</Eyebrow>
+            <h2 className="text-balance mt-3 max-w-2xl font-display text-3xl font-bold text-white sm:text-[2.6rem] sm:leading-tight">
+              Questions for the role you&apos;re applying to
+            </h2>
+          </div>
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {ROLE_PAGES.map((r) => (
+            {ROLE_PAGES.map((r, i) => (
               <Link
                 key={r.slug}
                 href={`/interview-practice/${r.slug}`}
-                className="group flex flex-col justify-between rounded-[var(--radius-card)] bg-navy-850 p-7 ring-1 ring-navy-700 transition hover:-translate-y-0.5 hover:ring-lime-400/60"
+                data-reveal
+                style={{ ["--reveal-delay" as string]: `${(i % 3) * 90}ms` }}
+                className="ring-gradient group relative flex flex-col justify-between overflow-hidden rounded-[var(--radius-card)] bg-navy-850 p-7 transition duration-300 hover:-translate-y-1"
               >
-                <div>
+                <span className="absolute -right-10 -top-10 size-32 rounded-full bg-lime-400/0 blur-2xl transition duration-500 group-hover:bg-lime-400/20" aria-hidden />
+                <div className="relative">
                   <h3 className="font-display text-xl font-bold text-white">{r.name}</h3>
                   <p className="mt-2 line-clamp-3 leading-relaxed text-mist-400">{r.intro}</p>
                 </div>
-                <span className="mt-6 text-sm font-semibold text-lime-400">
+                <span className="relative mt-6 text-sm font-semibold text-lime-400">
                   Sample questions <span className="inline-block transition-transform group-hover:translate-x-1">→</span>
                 </span>
               </Link>
             ))}
             <Link
               href="/signin"
-              className="flex flex-col justify-between rounded-[var(--radius-card)] bg-lime-400 p-7 text-navy-900 transition hover:-translate-y-0.5"
+              data-reveal
+              style={{ ["--reveal-delay" as string]: "180ms" }}
+              className="btn-sheen flex flex-col justify-between rounded-[var(--radius-card)] bg-lime-400 p-7 text-navy-900 transition duration-300 hover:-translate-y-1"
             >
               <div>
                 <h3 className="font-display text-xl font-bold">Not sure where to start?</h3>
@@ -261,11 +360,13 @@ export default function LandingPage() {
       {/* Pricing */}
       <section id="pricing" className="scroll-mt-20">
         <div className="mx-auto max-w-6xl px-5 py-24">
-          <p className="text-sm font-semibold uppercase tracking-widest text-lime-400">Pricing</p>
-          <h2 className="text-balance mt-3 max-w-2xl font-display text-3xl font-bold text-white sm:text-4xl">
-            Free to start. No card needed.
-          </h2>
-          <div className="mt-12">
+          <div data-reveal>
+            <Eyebrow>Pricing</Eyebrow>
+            <h2 className="text-balance mt-3 max-w-2xl font-display text-3xl font-bold text-white sm:text-[2.6rem] sm:leading-tight">
+              Free to start. ₹99 when your interview is close.
+            </h2>
+          </div>
+          <div className="mt-12" data-reveal="scale">
             <PricingCards compact />
           </div>
           <p className="mt-6 text-sm text-mist-500">
@@ -276,27 +377,11 @@ export default function LandingPage() {
 
       <CollegesStrip />
 
-      {/* Trust */}
-      <section className="border-y border-navy-800 bg-navy-950">
-        <div className="mx-auto grid max-w-6xl gap-8 px-5 py-16 md:grid-cols-3">
-          {[
-            ["Made for Indian English", "Speech recognition tuned for Indian voices, so you can speak naturally."],
-            ["Honest, kind feedback", "What went well first, then the few things that will make the biggest difference."],
-            ["Practice anywhere", "Runs in your phone's browser. Add it to your home screen like an app."],
-          ].map(([t, b]) => (
-            <div key={t}>
-              <h3 className="font-display text-lg font-bold text-white">{t}</h3>
-              <p className="mt-2 leading-relaxed text-mist-400">{b}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
       {/* FAQ */}
       <section id="faq" className="scroll-mt-20">
         <div className="mx-auto max-w-4xl px-5 py-24">
-          <h2 className="text-center font-display text-3xl font-bold text-white sm:text-4xl">Frequently asked questions</h2>
-          <div className="mt-10">
+          <h2 data-reveal className="text-center font-display text-3xl font-bold text-white sm:text-[2.6rem]">Frequently asked questions</h2>
+          <div className="mt-10" data-reveal>
             <Faq items={HOME_FAQS} />
           </div>
         </div>
@@ -304,17 +389,25 @@ export default function LandingPage() {
 
       {/* Final CTA */}
       <section className="px-5 pb-24">
-        <div className="bg-grid relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-lime-400 px-8 py-16 text-center text-navy-900 sm:py-20">
-          <LogoMark size={44} color="var(--color-navy-900)" className="mx-auto" />
-          <h2 className="text-balance mx-auto mt-6 max-w-2xl font-display text-3xl font-extrabold sm:text-5xl">
-            Your next interview could be your first offer.
-          </h2>
-          <p className="mx-auto mt-4 max-w-xl text-lg text-navy-700">
-            Do one practice call today. It takes less time than reading another list of interview tips.
-          </p>
-          <Link href="/signin" className={buttonClass("secondary", "lg", "mt-8")}>
-            Start practising free
-          </Link>
+        <div data-reveal="scale" className="relative mx-auto max-w-6xl overflow-hidden rounded-[2.2rem] bg-lime-400 px-8 py-16 text-center text-navy-900 sm:py-24">
+          <div className="bg-grid absolute inset-0 opacity-60" aria-hidden />
+          <div className="float-slow absolute -left-16 -top-16 size-64 rounded-full bg-white/40 blur-3xl" aria-hidden />
+          <div className="float absolute -bottom-20 -right-10 size-72 rounded-full bg-lime-300 blur-3xl" aria-hidden />
+          <div className="relative">
+            <LogoMark size={48} color="var(--color-navy-900)" className="mx-auto" />
+            <h2 className="text-balance mx-auto mt-6 max-w-2xl font-display text-3xl font-extrabold sm:text-6xl sm:leading-[1.02]">
+              Your next interview could be your first offer.
+            </h2>
+            <p className="mx-auto mt-5 max-w-xl text-lg text-navy-700">
+              Do one practice call today. It takes less time than reading another list of interview tips.
+            </p>
+            <div className="mt-9 flex flex-wrap justify-center gap-3">
+              <Link href="/signin" className={buttonClass("secondary", "lg", "btn-sheen")}>
+                Start practising free
+              </Link>
+            </div>
+            <p className="mt-5 text-sm font-semibold text-navy-700">No card · Voice only · About 10 minutes</p>
+          </div>
         </div>
       </section>
     </>

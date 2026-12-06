@@ -52,6 +52,16 @@ retry and compare.
   blocked. Bonus calls are used only after the daily free calls run out. Values are in
   `src/config/referral.ts`.
 
+### Motion and social proof
+
+- The landing page uses one IntersectionObserver for scroll reveals (`data-reveal`), CSS-only
+  loops (marquee, live call demo, bento demos) and count-ups. Everything animates only
+  `transform` and `opacity`, and every loop stops under `prefers-reduced-motion`.
+- All numbers on the site come from the product itself: question-bank size, roles, scored skills.
+  Add **real** testimonials to `TESTIMONIALS` in `src/config/site.ts` (with the student's
+  permission). The section stays hidden while that list is empty. Never invent quotes, ratings
+  or user counts.
+
 ### App layout
 
 - **Phones:** the app layout with a bottom tab bar.

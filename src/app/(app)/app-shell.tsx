@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main
           id="main"
           className={`mx-auto min-h-dvh px-5 pt-[max(1.25rem,env(safe-area-inset-top))] ${
-            focused ? "max-w-lg pb-8 md:max-w-2xl md:pt-10" : "max-w-lg pb-32 md:max-w-3xl md:px-10 md:pb-16 md:pt-10 xl:max-w-5xl"
+            focused ? "max-w-lg pb-8 md:max-w-2xl md:pt-10" : "max-w-lg pb-32 md:max-w-3xl md:px-10 md:pb-16 md:pt-10 xl:max-w-6xl"
           }`}
         >
           {children}

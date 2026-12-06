@@ -257,3 +257,9 @@ export const HOME_FAQS: { q: string; a: string }[] = [
 
 /** Open Graph fields every page shares (a page-level `openGraph` replaces the parent's, so spread this in). */
 export const OG_BASE = { siteName: SITE.name, locale: SITE.locale, type: "website" as const };
+
+/**
+ * Real testimonials only: add a quote once a user has agreed to it being shown.
+ * The landing page hides the section while this list is empty. Never invent entries.
+ */
+export const TESTIMONIALS: { quote: string; name: string; detail: string }[] = [];

@@ -113,3 +113,154 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .iv-blink > *, .iv-dots > span { animation: none; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Marketing motion system. Transform/opacity only; all loops stop     */
+/* under prefers-reduced-motion (see the global rule above and below). */
+/* ------------------------------------------------------------------ */
+
+/* Scroll reveal: hidden only once JS has marked the page (no-JS sees everything). */
+@media (prefers-reduced-motion: no-preference) {
+  .js [data-reveal] {
+    opacity: 0;
+    transform: translateY(22px);
+    transition:
+      opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+      transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  .js [data-reveal="scale"] { transform: scale(0.96); }
+  .js [data-reveal].is-in { opacity: 1; transform: none; }
+}
+
+/* Slow-drifting aurora glows behind the hero and CTAs. */
+@keyframes aurora-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(8%, 6%, 0) scale(1.12); }
+}
+@keyframes aurora-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); }
+  50% { transform: translate3d(-10%, -4%, 0) scale(0.92); }
+}
+.aurora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.aurora::before,
+.aurora::after {
+  content: "";
+  position: absolute;
+  width: 60vmax;
+  height: 60vmax;
+  border-radius: 9999px;
+  filter: blur(80px);
+  will-change: transform;
+}
+.aurora::before {
+  left: -15vmax;
+  top: -25vmax;
+  background: radial-gradient(circle, rgb(199 255 38 / 0.16), transparent 62%);
+  animation: aurora-a 16s ease-in-out infinite;
+}
+.aurora::after {
+  right: -20vmax;
+  top: -10vmax;
+  background: radial-gradient(circle, rgb(169 180 255 / 0.18), transparent 62%);
+  animation: aurora-b 20s ease-in-out infinite;
+}
+/* Fades the construction grid out towards the edges. */
+.grid-fade {
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+}
+
+/* Infinite marquee (duplicate the content once; the track moves by half). */
+@keyframes marquee { to { transform: translate3d(-50%, 0, 0); } }
+.marquee { mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.marquee-track { display: flex; width: max-content; animation: marquee var(--marquee-duration, 60s) linear infinite; }
+.marquee-track[data-reverse] { animation-direction: reverse; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+
+/* Gentle float for decorative cards. */
+@keyframes float-y {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(var(--float-rotate, 0deg)); }
+  50% { transform: translate3d(0, -10px, 0) rotate(var(--float-rotate, 0deg)); }
+}
+.float { animation: float-y 6s ease-in-out infinite; }
+.float-slow { animation: float-y 8s ease-in-out infinite; }
+
+/* Light sweep across primary buttons. */
+@keyframes sheen { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(260%) skewX(-20deg); } }
+.btn-sheen { position: relative; overflow: hidden; isolation: isolate; }
+.btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  animation: sheen 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Rotating hero word: each word holds, then slides up. 4 words. */
+@keyframes word-cycle {
+  0%, 20% { transform: translateY(0); }
+  25%, 45% { transform: translateY(-25%); }
+  50%, 70% { transform: translateY(-50%); }
+  75%, 95% { transform: translateY(-75%); }
+  100% { transform: translateY(0); }
+}
+.word-cycle { animation: word-cycle 10s cubic-bezier(0.7, 0, 0.3, 1) infinite; }
+
+/* Audio waveform bars. */
+@keyframes wave { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+.wave > span { transform-origin: center; animation: wave 1s ease-in-out infinite; }
+
+/* Live demo / bento loops. */
+@keyframes strike { 0%, 15% { transform: scaleX(0); } 35%, 100% { transform: scaleX(1); } }
+@keyframes fix-in { 0%, 35% { opacity: 0; transform: translateY(6px); } 50%, 100% { opacity: 1; transform: none; } }
+@keyframes flag { 0%, 40%, 100% { background-color: transparent; } 55%, 85% { background-color: rgb(255 138 122 / 0.28); } }
+@keyframes bubble-in { 0% { opacity: 0; transform: translateY(8px) scale(0.96); } 100% { opacity: 1; transform: none; } }
+@keyframes draw-line { from { stroke-dashoffset: var(--len, 600); } to { stroke-dashoffset: 0; } }
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes glow-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.loop-strike { transform-origin: left; animation: strike 4s ease-in-out infinite; }
+.loop-fix { animation: fix-in 4s ease-in-out infinite; }
+.loop-flag { border-radius: 0.35rem; animation: flag 3.2s ease-in-out infinite; }
+.bubble-in { animation: bubble-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.grow-x { transform-origin: left; animation: grow-x 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.glow-pulse { animation: glow-pulse 3s ease-in-out infinite; }
+/* SVG line drawing: starts when its reveal parent (or itself) comes into view. */
+.draw { stroke-dasharray: var(--len, 600); }
+.is-in .draw, .draw.is-in, .draw-now { animation: draw-line 1.6s cubic-bezier(0.4, 0, 0.2, 1) both; }
+
+/* Card with a soft gradient hairline border. */
+.ring-gradient {
+  position: relative;
+  background-clip: padding-box;
+}
+.ring-gradient::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(140deg, rgb(199 255 38 / 0.45), rgb(169 180 255 / 0.15) 40%, rgb(255 255 255 / 0.04));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora::before, .aurora::after, .marquee-track, .float, .float-slow, .btn-sheen::after,
+  .word-cycle, .wave > span, .loop-strike, .loop-fix, .loop-flag, .glow-pulse {
+    animation: none !important;
+  }
+  .marquee-track { flex-wrap: wrap; width: auto; }
+  .loop-strike { transform: scaleX(1); }
+  .loop-fix { opacity: 1; }
+  .draw { stroke-dasharray: none; }
+}
+
+/* Reveal-triggered bar growth (bento + dashboard). */
+@media (prefers-reduced-motion: no-preference) {
+  .js .grow-in { transform: scaleX(0); transform-origin: left; }
+  .js .is-in .grow-in, .js .grow-in.is-in { animation: grow-x 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--grow-delay, 0ms); }
+}

@@ -7,13 +7,13 @@ export function BeforeAfter() {
   return (
     <section id="example" className="scroll-mt-20">
       <div className="mx-auto max-w-6xl px-5 py-24">
-        <p className="text-sm font-semibold uppercase tracking-widest text-lime-400">See the difference</p>
+        <p data-reveal className="text-sm font-semibold uppercase tracking-widest text-lime-400">See the difference</p>
         <h2 className="text-balance mt-3 max-w-2xl font-display text-3xl font-bold text-white sm:text-4xl">
           From “umm, basically…” to an answer that gets you shortlisted
         </h2>
         <p className="mt-3 text-sm text-mist-500">Example answer to “Tell me about yourself”</p>
         <div className="mt-10 grid gap-5 lg:grid-cols-2">
-          <figure className="rounded-[var(--radius-card)] bg-navy-850 p-7 ring-1 ring-navy-700">
+          <figure data-reveal className="ring-gradient rounded-[var(--radius-card)] bg-navy-850 p-7">
             <figcaption className="flex items-center justify-between">
               <span className="font-display font-bold text-white">What you said</span>
               <span className="rounded-full bg-coral/15 px-3 py-1 text-xs font-bold text-coral">5.4 / 10</span>
@@ -38,7 +38,7 @@ export function BeforeAfter() {
               <li className="text-mist-400">4 filler words · no example to back up “hard worker”</li>
             </ul>
           </figure>
-          <figure className="rounded-[var(--radius-card)] bg-lime-400 p-7 text-navy-900">
+          <figure data-reveal style={{ ["--reveal-delay" as string]: "150ms" }} className="rounded-[var(--radius-card)] bg-lime-400 p-7 text-navy-900 shadow-[0_30px_60px_-30px_rgb(199_255_38/0.5)]">
             <figcaption className="flex items-center justify-between">
               <span className="font-display font-bold">Your stronger version</span>
               <span className="rounded-full bg-navy-900 px-3 py-1 text-xs font-bold text-lime-400">Practise this</span>
@@ -81,7 +81,7 @@ export function Comparison() {
         <h2 className="text-balance text-center font-display text-3xl font-bold text-white sm:text-4xl">
           Why practise with {BRAND.name}?
         </h2>
-        <div className="mt-12 overflow-x-auto rounded-[var(--radius-card)] ring-1 ring-navy-700">
+        <div data-reveal className="mt-12 overflow-x-auto rounded-[var(--radius-card)] ring-1 ring-navy-700">
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="bg-navy-850 font-display text-white">
               <tr>
@@ -111,7 +111,7 @@ export function Comparison() {
 export function CollegesStrip() {
   return (
     <section className="px-5 pb-24">
-      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 rounded-[var(--radius-card)] bg-navy-850 p-8 ring-1 ring-navy-700 md:flex-row md:items-center">
+      <div data-reveal className="ring-gradient mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 rounded-[var(--radius-card)] bg-navy-850 p-8 md:flex-row md:items-center">
         <div>
           <p className="text-sm font-semibold uppercase tracking-widest text-lime-400">For colleges &amp; placement cells</p>
           <h2 className="mt-2 font-display text-2xl font-bold text-white">Get your whole batch interview-ready</h2>

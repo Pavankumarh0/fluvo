@@ -35,7 +35,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-IN" className={`${sora.variable} ${manrope.variable} h-full antialiased`}>
+    <html lang="en-IN" className={`${sora.variable} ${manrope.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* Marks JS as available before first paint, so scroll-reveal content is only hidden when it can be revealed. */}
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+      </head>
       <body className="min-h-full">
         {children}
       </body>
