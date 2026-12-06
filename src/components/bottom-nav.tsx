@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const ICONS = {
+export const NAV_ICONS = {
   home: <path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />,
   history: (
     <>
@@ -20,11 +20,11 @@ const ICONS = {
   ),
 };
 
-const ITEMS = [
-  { href: "/home", label: "Home", icon: ICONS.home },
-  { href: "/history", label: "History", icon: ICONS.history },
-  { href: "/progress", label: "Progress", icon: ICONS.progress },
-  { href: "/profile", label: "Profile", icon: ICONS.profile },
+export const NAV_ITEMS = [
+  { href: "/home", label: "Home", icon: NAV_ICONS.home },
+  { href: "/history", label: "History", icon: NAV_ICONS.history },
+  { href: "/progress", label: "Progress", icon: NAV_ICONS.progress },
+  { href: "/profile", label: "Profile", icon: NAV_ICONS.profile },
 ] as const;
 
 function NavItem({ href, label, icon, active }: { href: string; label: string; icon: React.ReactNode; active: boolean }) {
@@ -50,11 +50,11 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-navy-700 bg-navy-900/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg"
+      className="fixed inset-x-0 bottom-0 z-30 border-t md:hidden border-navy-700 bg-navy-900/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg"
     >
       <div className="mx-auto flex max-w-lg items-end px-2">
-        <NavItem {...ITEMS[0]} active={isActive(ITEMS[0].href)} />
-        <NavItem {...ITEMS[1]} active={isActive(ITEMS[1].href)} />
+        <NavItem {...NAV_ITEMS[0]} active={isActive(NAV_ITEMS[0].href)} />
+        <NavItem {...NAV_ITEMS[1]} active={isActive(NAV_ITEMS[1].href)} />
         <div className="flex flex-1 justify-center">
           <Link
             href="/practice/new"
@@ -67,8 +67,8 @@ export function BottomNav() {
             </svg>
           </Link>
         </div>
-        <NavItem {...ITEMS[2]} active={isActive(ITEMS[2].href)} />
-        <NavItem {...ITEMS[3]} active={isActive(ITEMS[3].href)} />
+        <NavItem {...NAV_ITEMS[2]} active={isActive(NAV_ITEMS[2].href)} />
+        <NavItem {...NAV_ITEMS[3]} active={isActive(NAV_ITEMS[3].href)} />
       </div>
     </nav>
   );

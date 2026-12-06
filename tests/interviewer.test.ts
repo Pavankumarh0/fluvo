@@ -4,7 +4,7 @@ import { ROLE_IDS } from "@/config/options";
 
 describe("interviewer lines", () => {
   it("has non-empty text for every line and role", () => {
-    for (const id of LINE_IDS) for (const role of ROLE_IDS) expect(lineText(id, role).length).toBeGreaterThan(5);
+    for (const id of LINE_IDS) for (const role of ROLE_IDS) expect(lineText(id, role).length).toBeGreaterThan(3);
   });
   it("mentions the role in the intro", () => {
     expect(lineText("intro", "sales")).toContain("a sales role");

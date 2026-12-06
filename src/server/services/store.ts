@@ -1,3 +1,4 @@
+import { orderQuestions } from "@/lib/question-order";
 import "server-only";
 import type { DocumentSnapshot, Timestamp } from "firebase-admin/firestore";
 import type { Attempt, Profile, Question, SessionDetail, SessionSummary } from "@/lib/types";
@@ -88,7 +89,7 @@ export function toAttempt(snap: DocumentSnapshot): Attempt {
 export function toSessionDetail(snap: DocumentSnapshot, attempts: Attempt[]): SessionDetail {
   return {
     ...toSessionSummary(snap),
-    questions: (snap.get("questions") as Question[] | undefined) ?? [],
+    questions: orderQuestions((snap.get("questions") as Question[] | undefined) ?? []),
     attempts,
   };
 }

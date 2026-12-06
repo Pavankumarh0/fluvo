@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ShareScoreButton } from "@/components/share-score-button";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FeedbackView, TranscriptCard } from "@/components/feedback-view";
@@ -154,7 +155,14 @@ function Room({ initial, sessionId }: { initial: SessionDetail; sessionId: strin
         sessionId={sessionId}
         startIndex={index}
         onAttempt={upsertAttempt}
-        onFinished={() => setPhase("summary")}
+        onFinished={() => {
+          // Her follow-up questions were added during the call: reload so the summary includes them.
+          void api
+            .get<{ session: SessionDetail }>(`/api/sessions/${sessionId}`)
+            .then((r) => setSession(r.session))
+            .catch(() => {})
+            .finally(() => setPhase("summary"));
+        }}
         onSwitchToCoach={() => setMode("coach")}
       />
     );
@@ -191,6 +199,7 @@ function Room({ initial, sessionId }: { initial: SessionDetail; sessionId: strin
           ))}
         </ul>
         <div className="grid gap-3">
+          {avg != null ? <ShareScoreButton sessionId={sessionId} score={avg} /> : null}
           <ButtonLink href="/practice/new" size="lg">Practise again</ButtonLink>
           <ButtonLink href={`/history/${sessionId}`} variant="secondary" size="lg">Review full session</ButtonLink>
           <Button variant="ghost" onClick={() => router.push("/home")}>Back to home</Button>

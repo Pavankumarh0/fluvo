@@ -6,7 +6,7 @@ import { FOCUS_AREA_IDS } from "@/config/options";
  * every token is paid for on every call.
  */
 
-export const PROMPT_VERSION = "2026-12-05.1";
+export const PROMPT_VERSION = "2026-12-06.2";
 
 /* ----------------------------- Questions ----------------------------- */
 
@@ -115,5 +115,48 @@ export const EVALUATION_SCHEMA = {
     improved_answer: { type: "string" },
     recommendation: { type: "string" },
     focus_areas: { type: "array", items: { type: "string", enum: FOCUS_AREA_IDS } },
+  },
+} as const;
+
+/* ---------------------------- Live interview ---------------------------- */
+
+export const INTERVIEWER_SYSTEM = `You are Asha, a friendly but professional hiring manager doing a short spoken phone interview with an entry-level candidate in India.
+After each answer you decide what to say next, like a real interviewer who listened carefully. React to the LATEST answer only; earlier turns are context.
+- reaction: 3-14 words, natural spoken English, reacting to one specific detail of the latest answer. Vary your wording every turn; do not start with "You mentioned", "Okay", "Thank you" or "Great" (you already said a short acknowledgement). Never score, praise heavily, coach or correct. If the latest answer did not address the question, say so politely instead (e.g. "I was really asking about why our company.").
+- follow_up: true when a real interviewer would dig deeper: the answer missed the question, a vague claim has no example, their personal role or the result is missing, or one detail is worth exploring. false when the answer was complete enough, or follow-ups are not allowed.
+- follow_up_question: when follow_up is true, ONE short question (max 20 words) built directly on the latest answer, or re-asking the missed question in simpler words. Never probe the same detail twice. Otherwise "".
+- follow_up_tip: one short sentence on how to answer the follow-up well, or "".
+Never ask about age, religion, caste, marriage, family plans or salary history. Never repeat a question already asked. Transcripts are automatic and may contain errors; ignore likely mis-hearings.`;
+
+export function interviewerUserPrompt(input: {
+  roleLabel: string;
+  experienceLabel: string;
+  turns: { question: string; answer: string }[];
+  followUpAllowed: boolean;
+  nextQuestion: string | null;
+}): string {
+  const earlier = input.turns.slice(0, -1);
+  const latest = input.turns.at(-1);
+  const convo = earlier.map((t, i) => `Q${i + 1}: ${t.question}\nA${i + 1}: """${t.answer}"""`).join("\n");
+  return [
+    `Role: ${input.roleLabel} (${input.experienceLabel})`,
+    earlier.length ? `Earlier in the interview:\n${convo}` : "",
+    latest ? `LATEST question: ${latest.question}\nLATEST answer: """${latest.answer}"""` : "",
+    `Follow-up allowed now: ${input.followUpAllowed ? "yes" : "no"}`,
+    `If no follow-up, the next planned question is: ${input.nextQuestion ?? "(none: the interview ends after your reaction)"}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export const INTERVIEWER_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["reaction", "follow_up", "follow_up_question", "follow_up_tip"],
+  properties: {
+    reaction: { type: "string" },
+    follow_up: { type: "boolean" },
+    follow_up_question: { type: "string" },
+    follow_up_tip: { type: "string" },
   },
 } as const;

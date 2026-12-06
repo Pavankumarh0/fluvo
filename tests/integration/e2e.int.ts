@@ -55,22 +55,34 @@ async function ttsWav16k(text: string): Promise<Buffer> {
   return encodeWav(clip.samples, clip.sampleRate);
 }
 
+const FRIEND_UID = "e2e-test-friend";
+
 async function cleanup() {
   const db = adminDb();
-  await db.recursiveDelete(db.doc(`users/${UID}`)).catch(() => {});
-  await adminAuth().deleteUser(UID).catch(() => {});
+  for (const uid of [UID, FRIEND_UID]) {
+    for (const col of ["referralCodes", "shares"]) {
+      const docs = await db.collection(col).where("uid", "==", uid).get().catch(() => null);
+      await Promise.all(docs?.docs.map((d) => d.ref.delete()) ?? []);
+    }
+    await db.recursiveDelete(db.doc(`users/${uid}`)).catch(() => {});
+    await adminAuth().deleteUser(uid).catch(() => {});
+  }
+}
+
+async function idTokenFor(uid: string, name: string): Promise<string> {
+  const custom = await adminAuth().createCustomToken(uid, { name });
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${API_KEY}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: custom, returnSecureToken: true }),
+  });
+  return (await json<{ idToken: string }>(res)).idToken;
 }
 
 describe.skipIf(!up || !API_KEY)(`E2E journey against ${BASE}`, () => {
   beforeAll(async () => {
     await cleanup();
-    const custom = await adminAuth().createCustomToken(UID, { name: "E2E Tester" });
-    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${API_KEY}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: custom, returnSecureToken: true }),
-    });
-    token = (await json<{ idToken: string }>(res)).idToken;
+    token = await idTokenFor(UID, "E2E Tester");
   });
   afterAll(cleanup);
 
@@ -159,6 +171,56 @@ describe.skipIf(!up || !API_KEY)(`E2E journey against ${BASE}`, () => {
     expect(attempt.evaluation.improvedAnswer.length).toBeGreaterThan(40);
   });
 
+  it("runs a live adaptive interview: follow-ups build on what was said", async () => {
+    type Q = { id: string; text: string; followUpOf?: string };
+    type Next = { action: "follow_up" | "next" | "end"; text: string; question: Q | null; audio: string[] | null };
+    const { session } = await json<{ session: { id: string; questions: Q[] } }>(
+      await call("/api/sessions", { method: "POST", body: JSON.stringify({ role: "customer_support", interviewType: "mixed", questionCount: 3 }) }),
+    );
+    // A vague first answer (a real interviewer would dig in), then fuller ones.
+    const answers = [
+      "I am a hard worker and very good with people. In college I handled some problems for students and it went well.",
+      "In my final year I volunteered at the college help desk. One student was angry because his hall ticket was missing. I listened, checked the records with the office and got a duplicate printed within an hour. He thanked me later.",
+      "I stay calm by writing down each request and handling the most urgent one first. During our college fest I managed about twenty volunteer requests a day this way.",
+      "I would apologise, understand the exact problem, explain clearly what I can do, and follow up until it is solved.",
+      "I want to grow in customer support, learn the product deeply and later lead a small team.",
+    ];
+    let q: Q | null = session.questions[0];
+    const actions: string[] = [];
+    let followUps = 0;
+    for (let turn = 0; q && turn < 10; turn++) {
+      const wav = await ttsWav16k(answers[Math.min(turn, answers.length - 1)]);
+      const form = new FormData();
+      form.set("sessionId", session.id);
+      form.set("questionId", q.id);
+      form.set("converse", "1");
+      form.set("audio", new Blob([new Uint8Array(wav)], { type: "audio/wav" }), "answer.wav");
+      const started = Date.now();
+      const res = await json<{ attempt: { transcript: string }; next: Next | null }>(await call("/api/answers", { method: "POST", body: form }));
+      const ms = Date.now() - started;
+      expect(res.next, "interviewer reply").toBeTruthy();
+      const next = res.next!;
+      console.log(`[live] Q: ${q.text}
+[live] A: ${res.attempt.transcript}
+[live] -> ${next.action} (${ms} ms, audio ${next.audio ? next.audio.map((a) => Math.round((a.length * 0.75) / 1024) + " KB").join(" + ") : "none"}): ${next.text}`);
+      expect(next.text.length).toBeGreaterThan(5);
+      expect(next.audio?.length, "reply audio").toBeGreaterThan(0);
+      actions.push(next.action);
+      if (next.action === "follow_up") {
+        followUps++;
+        expect(next.question?.followUpOf).toBeTruthy();
+        expect(next.text).toContain(next.question!.text);
+      }
+      if (next.action === "end") expect(next.question).toBeNull();
+      q = next.question;
+    }
+    expect(actions.at(-1)).toBe("end");
+    expect(followUps).toBeGreaterThan(0);
+    // Follow-ups are stored on the session, so they're scored and shown in the summary.
+    const detail = await json<{ session: { questions: Q[] } }>(await call(`/api/sessions/${session.id}`));
+    expect(detail.session.questions.filter((x) => x.followUpOf).length).toBe(followUps);
+  }, 240_000);
+
   it("completes the session and shows it in history, progress and usage", async () => {
     await json(await call(`/api/sessions/${sessionId}/complete`, { method: "POST", body: "{}" }));
     const { session } = await json<{ session: { attempts?: unknown[] } }>(await call(`/api/sessions/${sessionId}`));
@@ -169,4 +231,74 @@ describe.skipIf(!up || !API_KEY)(`E2E journey against ${BASE}`, () => {
     expect((await call("/api/usage")).status).toBe(200);
     expect((await call(`/api/answers/${attemptId}/audio?sessionId=${sessionId}`)).status).toBeLessThan(500);
   });
+
+  it("shares a public score card with no private details", async () => {
+    const first = await json<{ shareId: string }>(await call(`/api/sessions/${sessionId}/share`, { method: "POST", body: "{}" }));
+    const again = await json<{ shareId: string }>(await call(`/api/sessions/${sessionId}/share`, { method: "POST", body: "{}" }));
+    expect(again.shareId).toBe(first.shareId); // idempotent
+    const page = await fetch(`${BASE}/share/${first.shareId}`);
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toMatch(/out of 100|Can you beat it/);
+    expect(html).toContain("noindex");
+    expect(html).not.toContain("E2E Tester");
+    const ogUrl = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1];
+    expect(ogUrl).toBeTruthy();
+    const ogPath = new URL(ogUrl!.replace(/&amp;/g, "&"));
+    const og = await fetch(`${BASE}${ogPath.pathname}${ogPath.search}`);
+    expect(og.status).toBe(200);
+    expect(og.headers.get("content-type")).toContain("image/png");
+    const card = await fetch(`${BASE}/share/${first.shareId}/card`);
+    expect(card.status).toBe(200);
+    expect(card.headers.get("content-type")).toContain("image/png");
+    // Unknown cards render the not-found page (streamed, so the status can be 200) with no score.
+    const missing = await (await fetch(`${BASE}/share/doesnotexist123`)).text();
+    expect(missing).not.toContain("out of 100");
+    expect(missing).not.toContain("Can you beat it");
+    // Someone else can't share my session.
+    const other = await idTokenFor(FRIEND_UID, "E2E Friend");
+    const res = await fetch(`${BASE}/api/sessions/${sessionId}/share`, { method: "POST", headers: { Authorization: `Bearer ${other}` } });
+    expect(res.status).toBe(404);
+  }, 60_000);
+
+  it("rewards both people once an invited friend finishes a first call", async () => {
+    type Ref = { referral: { code: string; joined: number; rewarded: number; bonusSessions: number } };
+    await new Promise((r) => setTimeout(r, 61_000)); // let the per-minute burst limit from the live interview reset
+    const mine = await json<Ref>(await call("/api/referrals"));
+    expect(mine.referral.code).toMatch(/^[A-Z2-9]{6}$/);
+    expect((await json<Ref>(await call("/api/referrals"))).referral.code).toBe(mine.referral.code); // stable
+    const own = await json<{ result: string }>(await call("/api/referrals/claim", { method: "POST", body: JSON.stringify({ code: mine.referral.code }) }));
+    expect(own.result).toBe("own_code");
+
+    const friend = await idTokenFor(FRIEND_UID, "E2E Friend");
+    const as = (path: string, init: RequestInit = {}) =>
+      fetch(`${BASE}${path}`, { ...init, headers: { Authorization: `Bearer ${friend}`, "Content-Type": "application/json", ...init.headers } });
+    await json(await as("/api/profile")); // first load creates the friend's profile
+    await json(await as("/api/profile", { method: "PATCH", body: JSON.stringify({ role: "customer_support", experience: "fresher", difficulty: "grammar", onboarded: true }) }));
+    const bad = await json<{ result: string }>(await as("/api/referrals/claim", { method: "POST", body: JSON.stringify({ code: "ZZZZZZ" }) }));
+    expect(bad.result).toBe("invalid");
+    const linked = await json<{ result: string }>(await as("/api/referrals/claim", { method: "POST", body: JSON.stringify({ code: mine.referral.code.toLowerCase() }) }));
+    expect(linked.result).toBe("linked");
+    const twice = await json<{ result: string }>(await as("/api/referrals/claim", { method: "POST", body: JSON.stringify({ code: mine.referral.code }) }));
+    expect(twice.result).toBe("already");
+
+    // An empty session doesn't count; one with an answer does.
+    const { session: empty } = await json<{ session: { id: string } }>(await as("/api/sessions", { method: "POST", body: JSON.stringify({ role: "customer_support", interviewType: "hr", questionCount: 3 }) }));
+    await json(await as(`/api/sessions/${empty.id}/complete`, { method: "POST", body: "{}" }));
+    expect((await json<Ref>(await call("/api/referrals"))).referral.rewarded).toBe(0);
+
+    const { session: real } = await json<{ session: { id: string; questions: { id: string }[] } }>(
+      await as("/api/sessions", { method: "POST", body: JSON.stringify({ role: "customer_support", interviewType: "hr", questionCount: 3 }) }),
+    );
+    await adminDb().doc(`users/${FRIEND_UID}/sessions/${real.id}/attempts/a1`).set({ questionId: real.questions[0].id, transcript: "test", createdAt: new Date() });
+    await json(await as(`/api/sessions/${real.id}/complete`, { method: "POST", body: "{}" }));
+    await json(await as(`/api/sessions/${real.id}/complete`, { method: "POST", body: "{}" })); // no double reward
+
+    const after = await json<Ref>(await call("/api/referrals"));
+    expect(after.referral.joined).toBe(1);
+    expect(after.referral.rewarded).toBe(1);
+    expect(after.referral.bonusSessions).toBe(mine.referral.bonusSessions + 3);
+    const usage = await json<{ usage: { bonusSessions: number } }>(await as("/api/usage"));
+    expect(usage.usage.bonusSessions).toBe(2);
+  }, 150_000);
 });

@@ -22,7 +22,7 @@ const ROLE_PHRASE: Record<RoleId, string> = {
   graduate: "your first job",
 };
 
-export const LINE_IDS = ["intro", "ack1", "ack2", "ack3", "ack4", "last", "repeat", "elaborate", "nudge", "outro"] as const;
+export const LINE_IDS = ["intro", "ack1", "ack2", "ack3", "ack4", "last", "repeat", "elaborate", "nudge", "outro", "beat1", "beat2", "beat3"] as const;
 export type LineId = (typeof LINE_IDS)[number];
 
 export function lineText(id: LineId, role: RoleId | null | undefined): string {
@@ -47,7 +47,19 @@ export function lineText(id: LineId, role: RoleId | null | undefined): string {
       return "Take your time. Whenever you're ready.";
     case "outro":
       return "That's all from my side. Thank you for your time today. Let's see how you did.";
+    // Instant "back-channel" beats while she thinks about what you said.
+    case "beat1":
+      return "Okay.";
+    case "beat2":
+      return "I see.";
+    case "beat3":
+      return "Right.";
   }
+}
+
+/** Short beat played the instant a turn ends, while the reply is prepared. */
+export function beatFor(turn: number): LineId {
+  return (["beat1", "beat2", "beat3"] as const)[turn % 3];
 }
 
 /** Line spoken before question `i` (0-based) of `total`. */

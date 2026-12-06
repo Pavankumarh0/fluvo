@@ -95,6 +95,22 @@ export async function speak(
   }
 }
 
+/**
+ * Synthesise server-built text, reading/writing the shared cache when `cache`
+ * is set. Quota is the caller's job (used by the live interview, which counts
+ * one unit per reply however many parts it has).
+ */
+export async function synthText(uid: string, text: string, { cache: useCache }: { cache: boolean }): Promise<Buffer> {
+  const provider = tts();
+  const key = createHash("sha256").update(`${provider.voiceKey}\n${text}`).digest("hex");
+  const cache = useCache ? audioCache(key) : null;
+  const hit = await cache?.read().catch(() => null);
+  if (hit) return hit;
+  const result = await provider.synthesize(text, { uid });
+  if (cache) void cache.write(result.audio).catch(() => {});
+  return result.audio;
+}
+
 /** TTS audio cache: Cloud Storage when configured, otherwise Firestore (docs are capped near 1 MB). */
 const FIRESTORE_MAX_BYTES = 900_000;
 

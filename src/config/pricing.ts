@@ -32,7 +32,8 @@ export const PLANS: Plan[] = [
     period: "forever",
     pitch: "Everything you need to start practising today.",
     features: [
-      "Practice calls with Asha, your AI interviewer",
+      "Live practice calls with Asha, your AI interviewer",
+      "Follow-up questions based on what you actually say",
       "HR, role-specific and mixed questions",
       "Scores for grammar, fluency, clarity, structure and relevance",
       "Exact corrections and an improved answer",
@@ -45,8 +46,8 @@ export const PLANS: Plan[] = [
     name: "Interview Sprint",
     status: "coming_soon",
     price: "₹99",
-    period: "7 days",
-    pitch: "An interview this week? Go all in for seven days.",
+    period: "14 days",
+    pitch: "An interview coming up? Go all in for two weeks.",
     features: [
       "Everything in Free",
       "More practice calls every day",
@@ -101,6 +102,10 @@ export const PRICING_FAQS: { q: string; a: string }[] = [
   {
     q: "Will my practice history carry over to a paid plan?",
     a: "Yes. Your history and progress stay with your account whichever plan you use.",
+  },
+  {
+    q: "Can I get more free practice calls?",
+    a: "Yes. Invite friends from your profile. When a friend joins with your link and finishes their first practice call, you get 3 bonus calls and they get 2. Bonus calls are used after your daily free calls run out.",
   },
   {
     q: "Do you offer plans for colleges?",

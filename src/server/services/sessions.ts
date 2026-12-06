@@ -5,6 +5,7 @@ import type { SessionDetail, SessionSummary } from "@/lib/types";
 import { errors } from "../http";
 import { consumeQuota, refundQuota } from "../rate-limit";
 import { pickQuestions } from "./questions";
+import { rewardReferral } from "./referrals";
 import { refs, toAttempt, toSessionDetail, toSessionSummary } from "./store";
 
 const RECENT_QUESTIONS_KEEP = 40;
@@ -13,7 +14,7 @@ export async function createSession(
   uid: string,
   input: { role: RoleId; interviewType: InterviewTypeId; questionCount: number },
 ): Promise<SessionDetail> {
-  await consumeQuota(uid, "sessions");
+  const source = await consumeQuota(uid, "sessions");
   try {
     const userSnap = await refs.user(uid).get();
     const recent = (userSnap.get("recentQuestionIds") as string[] | undefined) ?? [];
@@ -39,7 +40,7 @@ export async function createSession(
     );
     return toSessionDetail(await ref.get(), []);
   } catch (err) {
-    await refundQuota(uid, "sessions");
+    await refundQuota(uid, "sessions", source);
     throw err;
   }
 }
@@ -62,6 +63,13 @@ export async function completeSession(uid: string, sid: string): Promise<Session
   if (!snap.exists) throw errors.notFound("Practice session");
   if (snap.get("status") !== "completed") {
     await ref.update({ status: "completed", completedAt: FieldValue.serverTimestamp() });
+    // A referred user's first real call (at least one answer) unlocks the invite rewards.
+    const answered = await refs.attempts(uid, sid).limit(1).get();
+    if (!answered.empty) {
+      await rewardReferral(uid).catch((err) =>
+        console.warn("[referrals] reward failed:", err instanceof Error ? err.message : err),
+      );
+    }
   }
   return toSessionSummary(await ref.get());
 }

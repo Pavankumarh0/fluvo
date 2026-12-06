@@ -2,7 +2,9 @@ import "server-only";
 
 export interface JsonCompletionRequest {
   /** Logical operation name, used for usage logging. */
-  operation: "questions" | "evaluation";
+  operation: "questions" | "evaluation" | "conversation";
+  /** Overrides the default reasoning effort (e.g. "none" for fast conversational turns). */
+  reasoningEffort?: string;
   system: string;
   user: string;
   schemaName: string;

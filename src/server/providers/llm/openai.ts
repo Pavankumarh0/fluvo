@@ -72,7 +72,8 @@ export class OpenAiProvider implements LlmProvider {
       // Don't keep prompts/answers on OpenAI's side beyond what the API requires.
       store: false,
     };
-    if (cfg.reasoningEffort) body.reasoning = { effort: cfg.reasoningEffort };
+    const effort = req.reasoningEffort ?? cfg.reasoningEffort;
+    if (effort) body.reasoning = { effort };
 
     const started = Date.now();
     try {

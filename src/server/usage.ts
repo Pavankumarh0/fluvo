@@ -6,7 +6,7 @@ import { utcDay } from "./rate-limit";
 export interface UsageEvent {
   uid: string | null;
   provider: string;
-  operation: "questions" | "evaluation" | "transcription" | "tts";
+  operation: "questions" | "evaluation" | "conversation" | "transcription" | "tts";
   model: string;
   /** e.g. tokens, seconds or characters */
   units: Record<string, number>;

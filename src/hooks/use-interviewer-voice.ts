@@ -6,12 +6,15 @@ import { api } from "@/lib/api-client";
 
 export type VoiceRequest =
   | { kind: "line"; sessionId: string; lineId: LineId }
-  | { kind: "question"; sessionId: string; questionId: string };
+  | { kind: "question"; sessionId: string; questionId: string }
+  /** Audio that arrived with the server's reply (her personal reaction + next question). */
+  | { kind: "inline"; key: string; audio: Blob };
 
 /** Trailing silence (ms) skipped at the end of each clip; Sarvam clips end with ~200–350 ms of it. */
 const TAIL_TRIM_MS = 180;
 
-const keyOf = (r: VoiceRequest) => (r.kind === "line" ? `line:${r.lineId}` : `q:${r.questionId}`);
+const keyOf = (r: VoiceRequest) =>
+  r.kind === "line" ? `line:${r.lineId}` : r.kind === "inline" ? `inline:${r.key}` : `q:${r.questionId}`;
 
 /** 50 ms of silence, used to unlock audio playback inside the user's tap (iOS Safari). */
 function silentWavUrl(): string {
@@ -52,6 +55,10 @@ export function useInterviewerVoice() {
   const fetchClip = useCallback((req: VoiceRequest): Promise<string> => {
     const key = keyOf(req);
     let p = cache.current.get(key);
+    if (!p && req.kind === "inline") {
+      p = Promise.resolve(URL.createObjectURL(req.audio));
+      cache.current.set(key, p);
+    }
     if (!p) {
       p = api
         .blob("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req) })

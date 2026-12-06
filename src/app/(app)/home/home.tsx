@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useAuth } from "@/components/auth-provider";
 import { LogoMark } from "@/components/brand/logo";
+import { InviteCard } from "@/components/invite-card";
 import { SessionCard } from "@/components/session-card";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, ErrorState, SkeletonCard } from "@/components/ui/states";
@@ -50,6 +51,8 @@ export function Home() {
         ) : null}
       </header>
 
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
+        <div className="min-w-0 space-y-8">
       {/* Hero: daily practice */}
       <section
         aria-labelledby="today"
@@ -115,6 +118,11 @@ export function Home() {
           <div className="space-y-3">{recent.map((s) => <SessionCard key={s.id} s={s} />)}</div>
         )}
       </section>
+        </div>
+        <aside className="space-y-4 xl:sticky xl:top-10">
+          <InviteCard compact />
+        </aside>
+      </div>
     </div>
   );
 }

@@ -24,6 +24,8 @@ export interface Question {
   text: string;
   /** Short coaching hint shown under the question. */
   tip: string;
+  /** Set when the interviewer asked this as a follow-up to what the candidate said (id of the original question). */
+  followUpOf?: string;
 }
 
 export interface SessionSummary {
@@ -104,6 +106,8 @@ export interface Progress {
 export interface UsageStatus {
   date: string;
   limits: { sessions: number; answers: number; tts: number };
+  /** Extra practice calls earned by inviting friends (used after today's free ones). */
+  bonusSessions: number;
   used: { sessions: number; answers: number; tts: number };
 }
 

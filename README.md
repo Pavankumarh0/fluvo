@@ -11,10 +11,20 @@ retry and compare.
   - You tap the green call button once. After that, the mic stays open for the whole
     call and there are no buttons between turns.
   - She asks each question aloud, with captions. When you pause (about 0.7 s once
-    you've given a real answer, 1.2 s early in an answer) she reacts straight away
-    with a short line ("Okay, got it.") and goes straight into the next question.
-    Her reaction starts within about 20 ms of the end of your turn, and there is no
-    gap between her reaction and the next question.
+    you've given a real answer, 1.2 s early in an answer) she says a short beat
+    ("Okay.") straight away, then replies to **what you actually said**.
+  - **Adaptive follow-ups.** No model is trained: OpenAI is the interviewer's brain at
+    run time. After each answer the server (`src/server/services/conversation.ts`)
+    sends the conversation so far to OpenAI with a strict JSON schema. It returns a
+    short reaction to your latest answer and decides whether to dig deeper, for example
+    "You said you handled an angry customer. What did you say first?", or to move to
+    the next planned topic. Follow-ups are capped per topic (2 for interviews of 3 or
+    fewer topics, otherwise 1). They are stored on the session, so they're scored and
+    shown in the summary like any other question. The reply is idempotent per answer.
+    If it fails or takes longer than 15 s, the call continues with the planned script.
+  - Measured turn time on the server: speech-to-text about 1.1–2.2 s, reply about
+    1.1–1.5 s, and her reaction's voice about 0.8–1.1 s. The browser fetches the next
+    question's audio (cached) while the reaction plays.
   - If you start talking over her, she stops. During her reaction, that means you
     carry on with the same answer. During a question, you start answering early.
   - Very short answers get "Could you tell me a little more?" and the recording
@@ -27,6 +37,27 @@ retry and compare.
     activity engine is in `src/hooks/use-call-audio.ts`.
 - **Coach mode:** tap to record, listen back, then get feedback after each answer.
   Choose it from the interview start screen, or open any question from the summary.
+
+### Share cards and referrals
+
+- **Score card.** After a call, **Share my score card** creates a public `/share/{id}` page
+  and a 1200×630 image (`/share/{id}/card`, also used as the Open Graph image). It shows only
+  the score, the role and the number of answers: no name, no answers, no transcript. Share
+  pages are `noindex`. The native share sheet attaches the image where supported, and a
+  WhatsApp button is always available.
+- **Invite friends.** Every user gets a 6-character code (`/?ref=CODE`). The code is captured on
+  the public pages and claimed after sign-up, within 14 days of creating the account. When the
+  friend finishes a first call with at least one answer, the inviter gets 3 bonus calls and
+  the friend gets 2. Rewards are capped at 10 friends per inviter, and self-referral is
+  blocked. Bonus calls are used only after the daily free calls run out. Values are in
+  `src/config/referral.ts`.
+
+### App layout
+
+- **Phones:** the app layout with a bottom tab bar.
+- **Desktop (≥ 768 px):** a fixed left sidebar (Start practice, Home, History, Progress,
+  Profile) and wider content. Home uses two columns on large screens.
+- The practice call is always full-screen and focused.
 
 ### Marketing website and SEO
 
@@ -118,7 +149,8 @@ calls once the day's estimated spend reaches that amount.
 | Firebase project `fluvo-interview` | Created. Firestore is in `asia-south1`, and its rules are deployed. Email/Password and Google sign-in are enabled. Admin SDK read/write was verified live. |
 | OpenAI evaluation (`gpt-6-luna`, strict JSON schema) | Verified live (`npm run test:integration`). |
 | Sarvam TTS (`bulbul:v4-flash`) and STT (`saaras:v4`, a 40 s answer chunked) | Verified live (`npm run test:integration`). |
-| Full signed-in flow in the browser | **Not yet run.** It needs a real sign-in, which only the account owner can do. |
+| Full signed-in flow in the browser | Run in Chrome against a production build, with a test account and synthesised spoken answers. Covered: call, adaptive follow-ups and summary. |
+| Live adaptive interview, share card, referrals | Verified live (`npm run test:e2e`, 13 tests). |
 | Cloud Storage (recording playback) | Off. It needs the Blaze plan, and the app works without it. |
 
 Suggested first end-to-end test once the keys are in:
@@ -246,5 +278,7 @@ public/brand/       logo variants, symbol, app icon (SVG)   public/icons/  PWA P
   evaluation and TTS: 60 s). Check your platform plan allows these.
 - **PWA.** The app installs from the web manifest and icons. There is no offline mode,
   because practice needs the network.
+- **Region.** `vercel.json` pins functions to `bom1` (Mumbai), next to Firestore
+  (`asia-south1`) and Sarvam, so each interview turn avoids cross-continent round trips.
 - **Burst limiter scope.** The per-minute limiter is per server instance. Durable limits
   live in Firestore.

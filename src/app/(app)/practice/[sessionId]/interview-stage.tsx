@@ -5,24 +5,48 @@ import { useEffect, useRef, useState } from "react";
 import { InterviewerAvatar, type InterviewerMood } from "@/components/interviewer-avatar";
 import { Button } from "@/components/ui/button";
 import { InlineError, Spinner } from "@/components/ui/states";
-import { INTERVIEWER, LINE_IDS, leadInFor, lineText, type LineId } from "@/config/interviewer";
+import { INTERVIEWER, LINE_IDS, beatFor, lineText, type LineId } from "@/config/interviewer";
 import { labelFor, ROLES, type RoleId } from "@/config/options";
 import { useCallAudio, type BargeMode, type FinishedAnswer } from "@/hooks/use-call-audio";
 import { useInterviewerVoice, type VoiceRequest } from "@/hooks/use-interviewer-voice";
 import { ClientApiError, api } from "@/lib/api-client";
 import { formatDuration } from "@/lib/format";
-import type { Attempt, SessionDetail } from "@/lib/types";
+import type { Attempt, Question, SessionDetail } from "@/lib/types";
 
-type Stage = "precall" | "connecting" | "her" | "you" | "wrapping" | "error";
+type Stage = "precall" | "connecting" | "her" | "thinking" | "you" | "wrapping" | "error";
+
+/** The interviewer's adaptive reply, generated on the server from what the candidate said. */
+interface NextTurn {
+  action: "follow_up" | "next" | "end";
+  /** Caption: reaction + question (or closing line). */
+  text: string;
+  reaction: string;
+  question: Question | null;
+  /** Her reaction's audio (base64). The question/closing audio is fetched by id. */
+  audio: string[] | null;
+  mimeType: string | null;
+}
+
+/** Longest we wait for her reply before falling back to the planned script. */
+const REPLY_TIMEOUT_MS = 15000;
+
+function b64ToBlob(b64: string, type: string): Blob {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const nowMs = () => Date.now();
 
 /**
- * Phone-call style interview. The mic stays open for the whole call; the
- * interviewer speaks, the candidate answers, she reacts the moment they pause
- * and asks the next question — no buttons between turns. Candidates can talk
- * over her (barge-in) to carry on an answer or start early. Answers upload and
- * get scored in the background; feedback comes after the call.
+ * Phone-call style, adaptive interview. The mic stays open for the whole call.
+ * When the candidate pauses she gives an instant beat ("Okay."), the answer is
+ * transcribed, and the server decides her reply from what they actually said:
+ * a reaction plus either a follow-up on their words or the next planned topic.
+ * Candidates can talk over her (barge-in) to carry on an answer or start early.
+ * Scoring runs in the background; feedback comes after the call.
  */
 export function InterviewStage({
   session,
@@ -54,8 +78,10 @@ export function InterviewStage({
     () => new Set(session.attempts.filter((a) => a.status === "evaluated").map((a) => a.questionId)),
   );
 
-  const questions = session.questions;
-  const total = questions.length;
+  const [questions, setQuestions] = useState<Question[]>(session.questions);
+  const qsRef = useRef<Question[]>(session.questions);
+  const planned = questions.filter((q) => !q.followUpOf);
+  const total = planned.length;
   const role: RoleId | null = session.role ?? null;
 
   /** Mounted (false after unmount/hide). */
@@ -64,18 +90,28 @@ export function InterviewStage({
   const ended = useRef(false);
   const live = () => alive.current && !ended.current;
   const interrupted = useRef(false);
-  const current = useRef({ i: startIndex, elaborated: false, interruptions: 0, answering: false });
+  const firstTopic = session.questions[startIndex] ?? session.questions[0];
+  const current = useRef({ q: firstTopic, elaborated: false, interruptions: 0, answering: false });
+  const turnCount = useRef(0);
+  const [currentQ, setCurrentQ] = useState<Question | undefined>(firstTopic);
   const pending = useRef<Promise<unknown>[]>([]);
   const callStart = useRef(0);
 
   const lineReq = (lineId: LineId): VoiceRequest => ({ kind: "line", sessionId, lineId });
-  const questionReq = (i: number): VoiceRequest => ({ kind: "question", sessionId, questionId: questions[i].id });
+  const questionReq = (q: Question): VoiceRequest => ({ kind: "question", sessionId, questionId: q.id });
+  const topicOf = (q: Question) => q.followUpOf ?? q.id;
+  /** Next planned topic after the one `q` belongs to (used when her live reply isn't available). */
+  const nextPlannedAfter = (q: Question) => {
+    const plan = qsRef.current.filter((x) => !x.followUpOf);
+    const at = plan.findIndex((x) => x.id === topicOf(q));
+    return at >= 0 ? (plan[at + 1] ?? null) : null;
+  };
 
   useEffect(() => {
     alive.current = true;
     ended.current = false;
     voice.prefetch(lineReq("intro"));
-    if (questions[startIndex]) voice.prefetch(questionReq(startIndex));
+    if (firstTopic) voice.prefetch(questionReq(firstTopic));
     return () => {
       alive.current = false;
       voice.stop();
@@ -95,7 +131,7 @@ export function InterviewStage({
   /* ----------------------------- her turn ----------------------------- */
 
   /** She speaks; resolves "interrupted" if the candidate talked over her. */
-  async function her(req: VoiceRequest, text: string, barge: BargeMode): Promise<"done" | "interrupted"> {
+  async function her(req: VoiceRequest | null, text: string, barge: BargeMode): Promise<"done" | "interrupted"> {
     mic.herTurn();
     // Echo guard: if she keeps getting "interrupted", stop listening for barge-in this turn.
     mic.setBargeIn(current.current.interruptions < 3 ? barge : "none");
@@ -104,6 +140,7 @@ export function InterviewStage({
     setStage("her");
     setCaption(text);
     try {
+      if (!req) throw new Error("no audio"); // caption only
       await voice.say(req);
     } catch {
       setVoiceDown(true);
@@ -120,31 +157,27 @@ export function InterviewStage({
     setStage("you");
   }
 
-  async function ask(i: number, { intro = false } = {}) {
+  /** Put question `q` on the floor. `spoken` is her reply clip (reaction + question) when it came from the server. */
+  async function ask(q: Question, { intro = false, spoken }: { intro?: boolean; spoken?: { reqs: (VoiceRequest | null)[]; text: string } } = {}) {
     if (!live()) return;
-    setIndex(i);
-    current.current = { i, elaborated: false, interruptions: 0, answering: false };
+    setCurrentQ(q);
+    const plan = qsRef.current.filter((x) => !x.followUpOf);
+    setIndex(Math.max(0, plan.findIndex((x) => x.id === topicOf(q))));
+    current.current = { q, elaborated: false, interruptions: 0, answering: false };
     if (intro) await her(lineReq("intro"), lineText("intro", role), "none");
     if (!live()) return;
-    await her(questionReq(i), questions[i].text, "interrupt"); // talking over the question = starting the answer early
+    // Talking over the question = starting the answer early.
+    for (const req of spoken?.reqs ?? [questionReq(q)]) {
+      if ((await her(req, spoken?.text ?? q.text, "interrupt")) === "interrupted" || !live()) break;
+    }
     if (!live()) return;
-    // Warm the next turn while they answer.
-    if (i + 1 < total) voice.prefetch(questionReq(i + 1));
+    // Warm the fallback path while they answer.
+    const next = nextPlannedAfter(q);
+    if (next) voice.prefetch(questionReq(next));
     giveFloor({ fresh: true });
   }
 
   /* --------------------------- turn events --------------------------- */
-
-  mic.setEvents({
-    onBargeIn: () => {
-      if (!voice.speaking) return;
-      interrupted.current = true;
-      current.current.interruptions += 1;
-      voice.stop();
-    },
-    onLongSilence: () => void nudge(),
-    onEndOfTurn: (speechMs) => void endOfTurn(speechMs),
-  });
 
   async function nudge() {
     if (!live() || !current.current.answering) return;
@@ -164,26 +197,64 @@ export function InterviewStage({
       return giveFloor({ fresh: false });
     }
 
-    const isLast = turn.i === total - 1;
-    const reaction: LineId = isLast ? "outro" : leadInFor(turn.i + 1, total, false);
-    const outcome = await her(lineReq(reaction), lineText(reaction, role), "continue");
+    // Instant beat so the line never goes dead; talking over it continues the answer.
+    const beat = beatFor(turnCount.current++);
+    const outcome = await her(lineReq(beat), lineText(beat, role), "continue");
     if (!live()) return;
     if (outcome === "interrupted") return giveFloor({ fresh: false }); // they weren't done
 
-    // Encode + upload in the background — the next question must not wait on it.
-    const i = turn.i;
-    const finishing = mic.finishAnswer().then((answer) => answer && submit(i, answer));
-    if (isLast) {
-      await finishing;
-      void wrapUp();
-    } else void ask(i + 1);
+    // She thinks about what they said: transcribe + decide her reply in one request.
+    setStage("thinking");
+    setCaption(null);
+    const q = turn.q;
+    const answer = await mic.finishAnswer();
+    const next = answer ? await Promise.race([submit(q, answer, { converse: true }), sleep(REPLY_TIMEOUT_MS).then(() => null)]) : null;
+    if (!live()) return;
+
+    if (next) {
+      if (next.question && !qsRef.current.some((x) => x.id === next.question!.id)) {
+        qsRef.current = [...qsRef.current, next.question];
+        setQuestions(qsRef.current);
+      }
+      // Reaction (arrived with the reply), then the question or closing line. Start
+      // loading that second clip now so it's ready when the reaction ends.
+      const tail: VoiceRequest = next.question ? questionReq(next.question) : lineReq("outro");
+      voice.prefetch(tail);
+      const reaction = (next.audio ?? []).map(
+        (b64, n): VoiceRequest => ({ kind: "inline", key: `${q.id}:${turnCount.current}:${n}`, audio: b64ToBlob(b64, next.mimeType ?? "audio/mpeg") }),
+      );
+      // No reaction audio but there was a reaction: show it as a caption for a natural reading time.
+      const spoken: { reqs: (VoiceRequest | null)[]; text: string } = {
+        reqs: [...(reaction.length ? reaction : next.reaction ? [null] : []), tail],
+        text: next.text,
+      };
+      if (next.action === "end" || !next.question) {
+        for (const req of spoken.reqs) await her(req, spoken.text, "none");
+        return void wrapUp();
+      }
+      return void ask(next.question, { spoken });
+    }
+
+    // No live reply (network, timeout or unclear audio): carry on with the planned script.
+    const fallback = nextPlannedAfter(q);
+    if (!fallback) {
+      await her(lineReq("outro"), lineText("outro", role), "none");
+      return void wrapUp();
+    }
+    void ask(fallback);
   }
 
   /* ------------------------ background pipeline ------------------------ */
 
-  function submit(i: number, answer: FinishedAnswer) {
-    const questionId = questions[i].id;
+  /**
+   * Upload + transcribe an answer; with `converse`, resolves as soon as her reply
+   * is ready. Scoring then continues in the background.
+   */
+  function submit(q: Question, answer: FinishedAnswer, { converse = false } = {}): Promise<NextTurn | null> {
+    const questionId = q.id;
     setScored((s) => ({ ...s, total: s.total + 1 }));
+    let resolveReply: (n: NextTurn | null) => void = () => {};
+    const reply = new Promise<NextTurn | null>((r) => (resolveReply = r));
     const job = (async () => {
       if (answer.peak < 0.01) {
         setLost((n) => n + 1);
@@ -195,14 +266,18 @@ export function InterviewStage({
         form.append("sessionId", sessionId);
         form.append("questionId", questionId);
         form.append("audio", answer.wav, "answer.wav");
+        if (converse) form.append("converse", "1");
         try {
-          attempt = (await api.upload<{ attempt: Attempt }>("/api/answers", form)).attempt;
+          const res = await api.upload<{ attempt: Attempt; next?: NextTurn | null }>("/api/answers", form);
+          attempt = res.attempt;
+          resolveReply(res.next ?? null);
         } catch (err) {
           const retryable = !(err instanceof ClientApiError) || err.retryable || err.status === 0;
           if (!retryable) break;
-          await sleep(1500 * (n + 1));
+          await sleep(1000 * (n + 1));
         }
       }
+      resolveReply(null);
       if (!attempt) {
         setLost((n) => n + 1);
         return;
@@ -218,8 +293,12 @@ export function InterviewStage({
           await sleep(1500);
         }
       }
-    })().finally(() => setScored((s) => ({ ...s, done: s.done + 1 })));
+    })().finally(() => {
+      resolveReply(null);
+      setScored((s) => ({ ...s, done: s.done + 1 }));
+    });
     pending.current.push(job);
+    return reply;
   }
 
   async function wrapUp() {
@@ -241,7 +320,7 @@ export function InterviewStage({
     setStage("connecting");
     setError(null);
     for (const id of LINE_IDS) voice.prefetch(lineReq(id));
-    questions.forEach((_, i) => i >= startIndex && voice.prefetch(questionReq(i)));
+    planned.forEach((q) => voice.prefetch(questionReq(q)));
     try {
       await mic.open();
     } catch (err) {
@@ -249,10 +328,10 @@ export function InterviewStage({
       setStage("error");
       return;
     }
-    callStart.current = Date.now();
+    callStart.current = nowMs();
     setCallSeconds(0);
     await sleep(400);
-    void ask(index, { intro: true });
+    if (current.current.q) void ask(current.current.q, { intro: true });
   }
 
   function endCall() {
@@ -269,18 +348,33 @@ export function InterviewStage({
   function repeatQuestion() {
     mic.discardAnswer();
     current.current.answering = false;
-    void ask(index);
+    if (current.current.q) void ask(current.current.q);
   }
 
   function doneTalking() {
     void endOfTurn(Number.MAX_SAFE_INTEGER, { forced: true });
   }
 
+  // Re-bind every render so handlers see the latest state (events fire from the mic loop, never during render).
+  useEffect(() => {
+    mic.setEvents({
+      onBargeIn: () => {
+        if (!voice.speaking) return;
+        interrupted.current = true;
+        current.current.interruptions += 1;
+        voice.stop();
+      },
+      onLongSilence: () => void nudge(),
+      onEndOfTurn: (speechMs) => void endOfTurn(speechMs),
+    });
+  });
+
   /* ------------------------------- view ------------------------------- */
 
-  const mood: InterviewerMood = stage === "her" ? "speaking" : stage === "you" ? "listening" : stage === "wrapping" || stage === "connecting" ? "thinking" : "idle";
+  const mood: InterviewerMood =
+    stage === "her" ? "speaking" : stage === "you" ? "listening" : stage === "wrapping" || stage === "connecting" || stage === "thinking" ? "thinking" : "idle";
   const roleLabel = role ? labelFor(ROLES, role) : "Interview";
-  const remaining = total - startIndex;
+  const remaining = Math.max(1, total - planned.filter((q) => answered.has(q.id)).length);
 
   if (stage === "precall" || stage === "error") {
     return (
@@ -291,10 +385,11 @@ export function InterviewStage({
           {startIndex > 0 ? `Continue your call with ${INTERVIEWER.name}` : `Call with ${INTERVIEWER.name}`}
         </h1>
         <p className="mt-1 text-mist-400">
-          {INTERVIEWER.title} · {remaining} question{remaining === 1 ? "" : "s"} · about {Math.max(2, remaining * 2)} min
+          {INTERVIEWER.title} · {remaining} topic{remaining === 1 ? "" : "s"} · about {Math.max(3, remaining * 3)} min
         </p>
         <ul className="mt-6 w-full max-w-sm space-y-2.5 rounded-[var(--radius-card)] border border-navy-700 bg-navy-850 p-5 text-left text-sm text-mist-200">
           <li>📞 It works like a phone call: she talks, you answer, no buttons.</li>
+          <li>💬 She listens and asks follow-ups based on what you say.</li>
           <li>⏸️ When you pause, she&apos;ll respond. Keep talking if you&apos;re not done.</li>
           <li>🎧 Headphones give the smoothest call.</li>
           <li>📊 Scores and feedback arrive right after the call.</li>
@@ -327,11 +422,11 @@ export function InterviewStage({
           <span className="tabular-nums" aria-label={`Call time ${formatDuration(callSeconds)}`}>{formatDuration(callSeconds)}</span>
         </span>
         <span className="text-mist-400">
-          Question {Math.min(index + 1, total)} of {total}
+          {currentQ?.followUpOf ? "Follow-up · " : ""}Topic {Math.min(index + 1, total)} of {total}
         </span>
       </header>
       <div className="mt-3 flex gap-1.5" aria-hidden>
-        {questions.map((q, i) => (
+        {planned.map((q, i) => (
           <span key={q.id} className={`h-1 flex-1 rounded-full ${answered.has(q.id) ? "bg-lime-400" : i === index ? "bg-white" : "bg-navy-700"}`} />
         ))}
       </div>
@@ -346,7 +441,9 @@ export function InterviewStage({
               ? "Connecting…"
               : stage === "her"
                 ? "Speaking…"
-                : stage === "you"
+                : stage === "thinking"
+                  ? "Thinking…"
+                  : stage === "you"
                   ? mic.muted
                     ? "You're muted — she's waiting"
                     : mic.voiced
@@ -366,13 +463,20 @@ export function InterviewStage({
         ) : null}
         {stage === "you" ? (
           <div className="mx-auto max-w-sm text-center">
-            <p className="text-sm text-mist-400 text-balance">{questions[index]?.text}</p>
+            <p className="text-sm text-mist-400 text-balance">{currentQ?.text}</p>
             <Waveform level={mic.level} active={!mic.muted} />
             <p className="font-display text-lg font-bold tabular-nums text-mist-200">{formatDuration(mic.answerElapsed)}</p>
             <details className="mt-3 text-sm text-mist-400">
               <summary className="cursor-pointer select-none text-mist-300">Need a hint?</summary>
-              <p className="mt-1">{questions[index]?.tip}</p>
+              <p className="mt-1">{currentQ?.tip}</p>
             </details>
+          </div>
+        ) : null}
+        {stage === "thinking" ? (
+          <div className="iv-dots flex justify-center gap-1.5 pt-3" aria-hidden>
+            <span className="size-2 rounded-full bg-lime-400" />
+            <span className="size-2 rounded-full bg-lime-400" />
+            <span className="size-2 rounded-full bg-lime-400" />
           </div>
         ) : null}
         {stage === "wrapping" || stage === "connecting" ? (

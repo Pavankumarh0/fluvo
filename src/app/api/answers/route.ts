@@ -1,11 +1,16 @@
 import { requireUser } from "@/server/auth";
 import { ApiError, errors, handler } from "@/server/http";
 import { MAX_UPLOAD_BYTES, submitAnswer } from "@/server/services/answers";
+import { nextTurn, type NextTurn } from "@/server/services/conversation";
 import { safeId } from "@/server/services/store";
 
 export const maxDuration = 120;
 
-/** Upload a recorded answer (16 kHz mono WAV), store it privately and transcribe it. */
+/**
+ * Upload a recorded answer (16 kHz mono WAV), store it privately and transcribe it.
+ * With `converse=1` (live interview) the response also carries the interviewer's
+ * next turn, generated from what the candidate said: one round trip per turn.
+ */
 export const POST = handler(async (req: Request) => {
   const user = await requireUser(req);
 
@@ -28,6 +33,15 @@ export const POST = handler(async (req: Request) => {
   if (audio.size > MAX_UPLOAD_BYTES) throw new ApiError(413, "too_large", "This recording is too large.");
 
   const wav = Buffer.from(await audio.arrayBuffer());
+  const t0 = Date.now();
   const attempt = await submitAnswer(user.uid, { sessionId, questionId, wav });
-  return Response.json({ attempt }, { status: 201 });
+  console.info(`[answers] transcribed ${attempt.durationSec}s of audio in ${Date.now() - t0}ms`);
+  let next: NextTurn | null = null;
+  if (form.get("converse") === "1") {
+    next = await nextTurn(user.uid, sessionId, attempt).catch((err) => {
+      console.warn("[answers] next turn failed:", err instanceof Error ? err.message : err);
+      return null;
+    });
+  }
+  return Response.json({ attempt, next }, { status: 201 });
 });
