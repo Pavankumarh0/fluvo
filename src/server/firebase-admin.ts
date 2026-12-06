@@ -71,20 +71,20 @@ export function adminAuth() {
 // module can be instantiated more than once (one copy per route bundle, HMR).
 // Firestore.settings() may only be called once per instance, so remember the
 // configured instance process-wide instead of per module copy.
-const shared = globalThis as typeof globalThis & { __fluvoDb?: Firestore };
+const shared = globalThis as typeof globalThis & { __adminDb?: Firestore };
 
 export function adminDb(): Firestore {
   if (db) return db;
-  if (!shared.__fluvoDb) {
+  if (!shared.__adminDb) {
     const instance = getFirestore(initAdmin());
     try {
       instance.settings({ ignoreUndefinedProperties: true });
     } catch {
       // Already configured by another copy of this module — settings are identical.
     }
-    shared.__fluvoDb = instance;
+    shared.__adminDb = instance;
   }
-  db = shared.__fluvoDb;
+  db = shared.__adminDb;
   return db;
 }
 

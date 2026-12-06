@@ -13,4 +13,4 @@ export const REFERRAL = {
 /** Codes avoid look-alike characters (0/O, 1/I/L) so they're easy to read aloud. */
 export const REFERRAL_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const REFERRAL_CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
-export const REF_STORAGE_KEY = "fluvoca_ref";
+export const REF_STORAGE_KEY = "bolra_ref";

@@ -2,10 +2,10 @@
  * Generates every logo asset from one geometric definition.
  * Run: node scripts/generate-brand.mjs
  *
- * The F monogram: a forward-leaning stem whose base is cut diagonally into a
- * speech-bubble tail (voice), a top bar ending in a forward slash (momentum),
- * and a detached middle bar (the "next step"). Built on a 64-unit grid with a
- * constant 14° lean so it stays crisp down to 16px.
+ * The B monogram: a forward-leaning B whose stem ends in a speech-bubble tail
+ * (voice; "bol" means "speak"), with chamfered bowls for momentum. Built on a
+ * 64-unit grid with a constant 14° lean so it stays crisp down to 16px. The
+ * counters are cut with the even-odd fill rule.
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import sharp from "sharp";
@@ -15,29 +15,24 @@ const LIME = "#C7FF26";
 const WHITE = "#FFFFFF";
 
 export const MARK_PATHS = [
-  "M21.25 7H55.25L50.75 17H28.75L22.25 43L8.75 57Z",
-  "M30 24H46.25L42.2 33H27.75Z",
+  "M27.75 7L53.75 7L58.25 13L55.25 25L50.25 29L55.25 33L50.75 51L43.25 57L5.25 57L18.25 45ZM34.75 15L48.75 15L46.25 25L32.25 25ZM30.25 33L46.25 33L42.25 49L26.25 49Z",
 ];
 
 const mark = (fill, transform = "") =>
-  `<g${transform ? ` transform="${transform}"` : ""} fill="${fill}">${MARK_PATHS.map((d) => `<path d="${d}"/>`).join("")}</g>`;
+  `<g${transform ? ` transform="${transform}"` : ""} fill="${fill}" fill-rule="evenodd">${MARK_PATHS.map((d) => `<path d="${d}"/>`).join("")}</g>`;
 
-// Custom angular wordmark "FLUVOCA" (unsheared 40-unit cap height, then leaned).
+// Custom angular wordmark "BOLRA" (unsheared 40-unit cap height, then leaned).
 const LETTERS = [
-  // F
-  "M0 0H28L26 9H9V16H22V24H9V40H0Z",
+  // B (two counters cut with evenodd)
+  "M0 0H24L30 6V16L27 20L30 24V34L24 40H0ZM9 8V16H21V8ZM9 24V32H21V24Z",
+  // O
+  "M36 0H66V40H36ZM45 9V31H57V9Z",
   // L
-  "M34 0H43V31H60V40H34Z",
-  // U
-  "M66 0H75V31H89V0H98V40H66Z",
-  // V
-  "M104 0H113L121 27L129 0H138L126 40H116Z",
-  // O (counter cut with evenodd)
-  "M144 0H174V40H144ZM153 9V31H165V9Z",
-  // C
-  "M180 0H210V9H189V31H210V40H180Z",
+  "M72 0H81V31H98V40H72Z",
+  // R
+  "M104 0H128L134 6V18L128 24L134 40H124L118 24H113V40H104ZM113 8V16H125V8Z",
   // A (angular, triangular counter cut with evenodd)
-  "M216 40L226 0H238L248 40H239L237 31H227L225 40ZM229 23H235L232 10Z",
+  "M140 40L150 0H162L172 40H163L161 31H151L149 40ZM153 23H159L156 10Z",
 ];
 const wordmark = (fill, x, y, scale) =>
   `<g transform="translate(${x} ${y}) scale(${scale}) translate(9 0) skewX(-12)" fill="${fill}" fill-rule="evenodd">${LETTERS.map((d) => `<path d="${d}"/>`).join("")}</g>`;

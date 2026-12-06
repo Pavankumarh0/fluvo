@@ -3,7 +3,7 @@ import type { RoleId } from "./options";
 
 /**
  * Public website configuration: canonical URL, contact, and marketing copy.
- * NEXT_PUBLIC_SITE_URL should be the production domain (e.g. https://fluvoca.com).
+ * NEXT_PUBLIC_SITE_URL should be the production domain (e.g. https://bolra.in).
  * On Vercel it falls back to the project's production domain automatically.
  */
 function resolveSiteUrl(): string {
@@ -138,7 +138,7 @@ export const ROLE_PAGES: RolePage[] = [
       },
       {
         q: "How can I improve my English for a voice process interview?",
-        a: "Speak answers out loud every day and review them. Fluvoca's feedback points out exact grammar fixes and filler words, and shows a stronger version of your own answer you can practise.",
+        a: "Speak answers out loud every day and review them. Bolra's feedback points out exact grammar fixes and filler words, and shows a stronger version of your own answer you can practise.",
       },
       {
         q: "How do I answer \"Why do you want to join BPO?\"",
@@ -176,8 +176,8 @@ export const ROLE_PAGES: RolePage[] = [
         a: "Tell me about yourself, your strengths and weaknesses, a project that didn't go to plan, how you keep skills up to date, and where you see yourself in three years.",
       },
       {
-        q: "Does Fluvoca ask coding questions?",
-        a: "No. Fluvoca focuses on the spoken part of interviews: HR and role questions where communication decides the outcome.",
+        q: "Does Bolra ask coding questions?",
+        a: "No. Bolra focuses on the spoken part of interviews: HR and role questions where communication decides the outcome.",
       },
     ],
   },
@@ -208,7 +208,7 @@ export const ROLE_PAGES: RolePage[] = [
       },
       {
         q: "How can I practise for an interview at home?",
-        a: "Answer real questions out loud, not just in your head, then review what you said. Fluvoca runs a mock interview call and shows a transcript, scores and a stronger version of your answer.",
+        a: "Answer real questions out loud, not just in your head, then review what you said. Bolra runs a mock interview call and shows a transcript, scores and a stronger version of your answer.",
       },
       {
         q: "How long should my interview answers be?",

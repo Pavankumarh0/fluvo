@@ -1,9 +1,8 @@
 import { BRAND } from "@/config/brand";
 
-/** Geometric F monogram (same geometry as scripts/generate-brand.mjs). */
+/** Geometric B monogram with a speech-bubble tail (same geometry as scripts/generate-brand.mjs). Uses even-odd fill. */
 export const MARK_PATHS = [
-  "M21.25 7H55.25L50.75 17H28.75L22.25 43L8.75 57Z",
-  "M30 24H46.25L42.2 33H27.75Z",
+  "M27.75 7L53.75 7L58.25 13L55.25 25L50.25 29L55.25 33L50.75 51L43.25 57L5.25 57L18.25 45ZM34.75 15L48.75 15L46.25 25L32.25 25ZM30.25 33L46.25 33L42.25 49L26.25 49Z",
 ];
 
 export function LogoMark({
@@ -28,7 +27,7 @@ export function LogoMark({
       aria-label={title}
     >
       {MARK_PATHS.map((d) => (
-        <path key={d} d={d} fill={color} />
+        <path key={d} d={d} fill={color} fillRule="evenodd" />
       ))}
     </svg>
   );

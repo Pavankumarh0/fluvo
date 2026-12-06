@@ -1,4 +1,4 @@
-# Fluvoca — AI interview speaking practice
+# Bolra — AI interview speaking practice
 
 Short, AI-powered mock interviews for first-time job seekers. Users answer real interview
 questions **out loud**, see a transcript, and get specific feedback on grammar, fluency,
@@ -73,7 +73,7 @@ retry and compare.
   until payments exist.
 - `/pricing` and `/for-colleges` (a page for placement cells; set `NEXT_PUBLIC_SUPPORT_EMAIL` to show the contact button).
 
-> Formerly the working name "Fling". See [docs/NAMING.md](docs/NAMING.md) for the naming review.
+> Formerly "Fling", then "Fluvoca". See [docs/NAMING.md](docs/NAMING.md) for the naming review.
 
 ---
 

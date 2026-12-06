@@ -27,7 +27,7 @@ export function ogCard({ eyebrow, title, subtitle }: { eyebrow: string; title: s
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <svg width="56" height="56" viewBox="0 0 64 64">
             {MARK_PATHS.map((d) => (
-              <path key={d} d={d} fill={lime} />
+              <path key={d} d={d} fill={lime} fillRule="evenodd" />
             ))}
           </svg>
           <div style={{ fontSize: 40, fontWeight: 800, fontStyle: "italic", letterSpacing: -1 }}>{BRAND.name.toUpperCase()}</div>
@@ -86,7 +86,7 @@ export function scoreCard({ score, role, answered }: { score: number; role: stri
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             <svg width="48" height="48" viewBox="0 0 64 64">
               {MARK_PATHS.map((d) => (
-                <path key={d} d={d} fill={lime} />
+                <path key={d} d={d} fill={lime} fillRule="evenodd" />
               ))}
             </svg>
             <div style={{ fontSize: 34, fontWeight: 800, fontStyle: "italic" }}>{BRAND.name.toUpperCase()}</div>
