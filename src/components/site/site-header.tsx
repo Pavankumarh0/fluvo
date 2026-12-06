@@ -4,9 +4,9 @@ import { buttonClass } from "@/components/ui/button";
 
 const NAV = [
   { href: "/#how-it-works", label: "How it works" },
-  { href: "/#features", label: "Feedback" },
   { href: "/interview-practice", label: "Interview questions" },
-  { href: "/#faq", label: "FAQ" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/for-colleges", label: "For colleges" },
 ];
 
 export function SiteHeader() {

@@ -12,6 +12,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
       priority: 0.8,
     })),
+    { url: u("/pricing"), changeFrequency: "monthly", priority: 0.7 },
+    { url: u("/for-colleges"), changeFrequency: "monthly", priority: 0.6 },
     { url: u("/privacy"), changeFrequency: "yearly", priority: 0.2 },
     { url: u("/terms"), changeFrequency: "yearly", priority: 0.2 },
   ];

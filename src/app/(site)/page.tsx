@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LogoMark } from "@/components/brand/logo";
 import { CallMock } from "@/components/site/call-mock";
+import { BeforeAfter, CollegesStrip, Comparison } from "@/components/site/landing-extras";
+import { PricingCards } from "@/components/site/pricing-cards";
 import { Faq } from "@/components/site/faq";
 import { JsonLd, faqJsonLd } from "@/components/site/json-ld";
 import { buttonClass } from "@/components/ui/button";
@@ -168,6 +170,8 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <BeforeAfter />
+
       {/* How it works */}
       <section id="how-it-works" className="scroll-mt-20">
         <div className="mx-auto max-w-6xl px-5 py-24">
@@ -251,6 +255,26 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      <Comparison />
+
+      {/* Pricing */}
+      <section id="pricing" className="scroll-mt-20">
+        <div className="mx-auto max-w-6xl px-5 py-24">
+          <p className="text-sm font-semibold uppercase tracking-widest text-lime-400">Pricing</p>
+          <h2 className="text-balance mt-3 max-w-2xl font-display text-3xl font-bold text-white sm:text-4xl">
+            Free to start. No card needed.
+          </h2>
+          <div className="mt-12">
+            <PricingCards compact />
+          </div>
+          <p className="mt-6 text-sm text-mist-500">
+            Paid plans aren&apos;t on sale yet. <Link href="/pricing" className="text-lime-400 underline">See full pricing</Link>
+          </p>
+        </div>
+      </section>
+
+      <CollegesStrip />
 
       {/* Trust */}
       <section className="border-y border-navy-800 bg-navy-950">

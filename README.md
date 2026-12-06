@@ -37,7 +37,10 @@ retry and compare.
 - `sitemap.xml`, `robots.txt`, canonical URLs, Open Graph and Twitter cards and generated social
   images (`opengraph-image.tsx`) are all included. App screens are `noindex` and disallowed in robots.
 - Set `NEXT_PUBLIC_SITE_URL` to the production domain so canonical URLs point to it.
-- Page copy lives in `src/config/site.ts`.
+- Page copy lives in `src/config/site.ts`. Plans and prices live in `src/config/pricing.ts`:
+  Free is live (its daily limit is read from `LIMIT_SESSIONS_PER_DAY`), and paid plans show "Coming soon"
+  until payments exist.
+- `/pricing` and `/for-colleges` (a page for placement cells; set `NEXT_PUBLIC_SUPPORT_EMAIL` to show the contact button).
 
 > Formerly the working name "Fling". See [docs/NAMING.md](docs/NAMING.md) for the naming review.
 

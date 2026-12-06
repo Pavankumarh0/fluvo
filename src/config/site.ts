@@ -227,7 +227,7 @@ export const HOME_FAQS: { q: string; a: string }[] = [
   },
   {
     q: `Is ${BRAND.name} free?`,
-    a: "Yes. You can practise for free with a daily allowance of sessions. No card needed.",
+    a: "Yes. Every feature available today is free, with a daily practice limit and no card needed. Paid plans for intensive preparation are coming soon.",
   },
   {
     q: "Do I need a camera?",
