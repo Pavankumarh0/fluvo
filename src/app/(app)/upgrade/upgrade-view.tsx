@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { InlineError, SkeletonCard } from "@/components/ui/states";
@@ -29,6 +29,49 @@ export function UpgradeView() {
   const free = PLAN_LIMITS.free;
   const sprint = PLAN_LIMITS.sprint;
   const onList = joined || Boolean(u?.upgradeInterest);
+  // Rendered only on the client (behind RequireAuth), so reading the URL here is safe.
+  const [checkoutId] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("checkout")));
+  const [returned, setReturned] = useState<"checking" | "paid" | "slow" | null>(checkoutId ? "checking" : null);
+  const reloadUsage = usage.reload;
+
+  // Back from Dodo (?checkout=<id>): wait for the verified webhook to grant the plan.
+  useEffect(() => {
+    const id = checkoutId;
+    if (!id) return;
+    let stopped = false;
+    let tries = 0;
+    const poll = async () => {
+      if (stopped) return;
+      tries += 1;
+      try {
+        const { status } = await api.get<{ status: string }>(`/api/upgrade/checkout?id=${encodeURIComponent(id)}`);
+        if (status === "paid") {
+          setReturned("paid");
+          reloadUsage();
+          window.history.replaceState(null, "", "/upgrade");
+          return;
+        }
+      } catch {}
+      if (tries >= 30) setReturned("slow");
+      else setTimeout(poll, 3000);
+    };
+    void poll();
+    return () => {
+      stopped = true;
+    };
+  }, [checkoutId, reloadUsage]);
+
+  async function checkout() {
+    setBusy(true);
+    setError(null);
+    try {
+      const { url } = await api.send<{ url: string }>("/api/upgrade/checkout", "POST", {});
+      window.location.assign(url);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
 
   const rows: { label: string; free: string | true; sprint: string | true }[] = [
     { label: `Practice calls every ${hours} hours`, free: String(free.window.sessions), sprint: String(sprint.window.sessions) },
@@ -55,6 +98,21 @@ export function UpgradeView() {
   return (
     <div className="space-y-6">
       <PageHeader back="/home" title="Upgrade" subtitle="More practice when your interview is close." />
+
+      {returned ? (
+        <div
+          role="status"
+          className={`rounded-2xl p-4 text-sm ring-1 ${
+            returned === "paid" ? "bg-lime-400/10 text-lime-300 ring-lime-400/40" : "bg-navy-850 text-mist-100 ring-navy-600"
+          }`}
+        >
+          {returned === "checking"
+            ? "Confirming your payment… this usually takes a few seconds."
+            : returned === "paid"
+              ? "🎉 Payment received. Interview Sprint is active. Go practise!"
+              : "We haven't received the payment confirmation yet. If you paid, your plan will switch on automatically within a few minutes. Refresh this page to check."}
+        </div>
+      ) : null}
 
       {/* Current plan */}
       <section aria-labelledby="now-h" className="ring-gradient rounded-[2rem] bg-navy-850 p-5">
@@ -126,7 +184,18 @@ export function UpgradeView() {
 
           <div className="relative mt-6 space-y-2">
             {u?.plan === "sprint" ? (
-              <p className="rounded-2xl bg-navy-900 px-4 py-3 text-center text-sm font-semibold text-lime-300">You&apos;re on Sprint. Go practise!</p>
+              <>
+                <p className="rounded-2xl bg-navy-900 px-4 py-3 text-center text-sm font-semibold text-lime-300">You&apos;re on Sprint. Go practise!</p>
+                {u.paymentsLive ? (
+                  <Button variant="secondary" size="md" className="w-full !bg-transparent !text-navy-900 !ring-navy-900/40" loading={busy} onClick={checkout}>
+                    Add {SPRINT_OFFER.days} more days · {SPRINT_OFFER.price}
+                  </Button>
+                ) : null}
+              </>
+            ) : u?.paymentsLive ? (
+              <Button variant="secondary" size="lg" className="w-full !bg-navy-900 !text-lime-300" loading={busy} disabled={returned === "checking"} onClick={checkout}>
+                Get Sprint · {SPRINT_OFFER.price}
+              </Button>
             ) : onList ? (
               <p role="status" className="rounded-2xl bg-navy-900 px-4 py-3 text-center text-sm font-semibold text-lime-300">
                 ✓ You&apos;re on the list. We&apos;ll let you know in the app when Sprint opens.
@@ -136,7 +205,11 @@ export function UpgradeView() {
                 Notify me when Sprint opens
               </Button>
             )}
-            <p className="text-center text-xs text-navy-600">Payments open soon. Nothing is charged today.</p>
+            <p className="text-center text-xs text-navy-600">
+              {u?.paymentsLive
+                ? "One-time payment via Dodo Payments (UPI and cards). No auto-renewal."
+                : "Payments open soon. Nothing is charged today."}
+            </p>
             {error ? <InlineError message={error} /> : null}
           </div>
         </section>

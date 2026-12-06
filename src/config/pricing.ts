@@ -96,7 +96,7 @@ export const PRICING_FAQS: { q: string; a: string }[] = [
   },
   {
     q: "When will paid plans be available?",
-    a: "Interview Sprint and Pro are coming soon. Until then, every feature that exists today is on the free plan.",
+    a: "Interview Sprint (₹99 for 14 days, one-time, no auto-renewal) opens as soon as online payments go live, and the app shows it on the Upgrade page. Pro is coming soon.",
   },
   {
     q: "How do the usage limits work?",

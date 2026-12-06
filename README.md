@@ -158,8 +158,19 @@ call opens a fresh one.
   with an Upgrade button.
 - The plan is stored on `users/{uid}.plan` as `{ id, until }`. Only `grantPlan()` in
   `src/server/services/billing.ts` sets it.
-- `grantPlan()` is meant for a verified payment webhook. Payments are not wired up yet:
-  `/upgrade` records "notify me" interest (`users/{uid}.upgradeInterest`) and charges nothing.
+- Payments go through **Dodo Payments**, which is the merchant of record and supports UPI and
+  cards. To turn them on:
+  1. In Dodo, create a one-time product "Interview Sprint" priced at ₹99.
+  2. Add a webhook to `https://<domain>/api/webhooks/dodo` for the `payment.succeeded` event.
+  3. Set `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_SECRET`, `DODO_SPRINT_PRODUCT_ID` and
+     `DODO_PAYMENTS_ENVIRONMENT` (`test_mode` or `live_mode`).
+- Flow: `/upgrade` calls `POST /api/upgrade/checkout`. The server creates a Dodo checkout
+  session and stores `checkouts/{id}` holding the uid, plan and status, then sends the user to
+  Dodo. The webhook verifies the Standard Webhooks signature, matches `metadata.checkout_id` and
+  grants Sprint once. The return page waits for that confirmation. The browser never sets a
+  price or a plan.
+- Until those keys are set, `/upgrade` shows "Notify me" instead and records only
+  `users/{uid}.upgradeInterest`.
 
 `LIMIT_REQUESTS_PER_MINUTE` is a per-instance burst guard. `GLOBAL_DAILY_BUDGET_USD` is a hard
 stop on all AI calls once the day's estimated spend reaches that amount.

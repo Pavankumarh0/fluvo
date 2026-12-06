@@ -354,5 +354,18 @@ describe.skipIf(!up || !API_KEY)(`E2E journey against ${BASE}`, () => {
     await json(await as("/api/upgrade/interest", { method: "POST", body: JSON.stringify({ plan: "sprint" }) }));
     expect((await json<Usage>(await as("/api/usage"))).usage.upgradeInterest).toBe(true);
     expect((await profileRef.get()).get("plan")).toBeUndefined(); // asking never grants a plan
+
+    // Payments: unsigned webhooks are refused and never grant a plan.
+    const forged = await fetch(`${BASE}/api/webhooks/dodo`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "webhook-id": "msg_x", "webhook-timestamp": String(Math.floor(Date.now() / 1000)), "webhook-signature": "v1,AAAA" },
+      body: JSON.stringify({ type: "payment.succeeded", data: { payment_id: "pay_x", metadata: { checkout_id: "abcdefghijkl", uid: FRIEND_UID } } }),
+    });
+    expect(forged.status).toBe(401);
+    expect((await profileRef.get()).get("plan")).toBeUndefined();
+    if (!(await json<{ usage: { paymentsLive: boolean } }>(await as("/api/usage"))).usage.paymentsLive) {
+      const res = await as("/api/upgrade/checkout", { method: "POST", body: "{}" });
+      expect(res.status).toBe(503);
+    }
   }, 60_000);
 });

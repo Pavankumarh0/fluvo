@@ -64,6 +64,17 @@ export const serverEnv = {
     globalDailyBudgetUsd: num("GLOBAL_DAILY_BUDGET_USD", 5),
   },
 
+  /** Dodo Payments (Merchant of Record). Checkout is enabled only when all of these are set. */
+  dodo: {
+    apiKey: str("DODO_PAYMENTS_API_KEY"),
+    webhookSecret: str("DODO_PAYMENTS_WEBHOOK_SECRET"),
+    /** "test_mode" (default) or "live_mode". */
+    environment: str("DODO_PAYMENTS_ENVIRONMENT", "test_mode") === "live_mode" ? ("live_mode" as const) : ("test_mode" as const),
+    /** One-time product created in the Dodo dashboard for Interview Sprint (₹99). */
+    sprintProductId: str("DODO_SPRINT_PRODUCT_ID"),
+    timeoutMs: num("DODO_TIMEOUT_MS", 15_000),
+  },
+
   questionBank: {
     /** Pool refresh age in days. A pool is generated once per role/type and reused by all users. */
     maxAgeDays: num("QUESTION_BANK_MAX_AGE_DAYS", 30),

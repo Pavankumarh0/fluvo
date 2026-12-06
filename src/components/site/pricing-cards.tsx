@@ -4,6 +4,7 @@ import { buttonClass } from "@/components/ui/button";
 import { PLAN_LIMITS, type PlanId } from "@/config/plans";
 import { PLANS, type Plan } from "@/config/pricing";
 import { serverEnv } from "@/server/env";
+import { dodoConfigured } from "@/server/payments/dodo";
 
 function limitLine(id: PlanId): string {
   const l = PLAN_LIMITS[id];
@@ -17,7 +18,12 @@ function features(plan: Plan): string[] {
 
 /** Plan cards. Usage limits are read from the plan config and server env so the page never overstates them. */
 export function PricingCards({ compact = false }: { compact?: boolean }) {
-  const plans = compact ? PLANS.filter((p) => p.id !== "campus") : PLANS;
+  // Sprint is sold through Dodo; it shows as available once checkout is configured.
+  const live = dodoConfigured();
+  const all = PLANS.map((p): Plan =>
+    p.id === "sprint" && live ? { ...p, status: "live", cta: { label: "Get Sprint", href: "/upgrade" } } : p,
+  );
+  const plans = compact ? all.filter((p) => p.id !== "campus") : all;
   return (
     <div className={`grid gap-5 ${compact ? "lg:grid-cols-3" : "md:grid-cols-2 xl:grid-cols-4"}`}>
       {plans.map((p) => (

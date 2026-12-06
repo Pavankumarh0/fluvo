@@ -122,6 +122,8 @@ export interface UsageStatus {
   bonusSessions: number;
   /** The user asked to be told when paid plans open. */
   upgradeInterest: boolean;
+  /** Checkout is configured on the server (otherwise the app offers "Notify me"). */
+  paymentsLive: boolean;
 }
 
 export interface ApiErrorBody {

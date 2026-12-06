@@ -5,6 +5,7 @@ import type { UsageStatus } from "@/lib/types";
 import { serverEnv } from "./env";
 import { errors } from "./http";
 import { adminDb } from "./firebase-admin";
+import { dodoConfigured } from "./payments/dodo";
 
 /* ------------------------------------------------------------------ */
 /* Burst limiter (per instance, sliding window). Cheap first line of   */
@@ -201,5 +202,6 @@ export async function getUsage(uid: string): Promise<UsageStatus> {
     },
     bonusSessions: count(profile.get("bonusSessions")),
     upgradeInterest: Boolean(profile.get("upgradeInterest")),
+    paymentsLive: dodoConfigured(),
   };
 }
