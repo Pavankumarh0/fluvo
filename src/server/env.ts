@@ -57,9 +57,8 @@ export const serverEnv = {
   },
 
   limits: {
-    sessionsPerDay: num("LIMIT_SESSIONS_PER_DAY", 10),
-    answersPerDay: num("LIMIT_ANSWERS_PER_DAY", 40),
-    ttsPerDay: num("LIMIT_TTS_PER_DAY", 60),
+    /** Length of a usage window in hours (Claude-style rolling reset). Plan limits live in src/config/plans.ts. */
+    windowHours: Math.max(1, num("LIMIT_WINDOW_HOURS", 5)),
     requestsPerMinute: num("LIMIT_REQUESTS_PER_MINUTE", 30),
     /** Hard stop for all AI calls across all users for the current UTC day. 0 disables. */
     globalDailyBudgetUsd: num("GLOBAL_DAILY_BUDGET_USD", 5),

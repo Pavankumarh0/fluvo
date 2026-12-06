@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { InviteCard } from "@/components/invite-card";
+import { UsageLimits } from "@/components/usage-limits";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -16,21 +17,6 @@ import type { UsageStatus } from "@/lib/types";
 
 const fieldClass =
   "w-full rounded-2xl border border-navy-600 bg-navy-850 px-4 py-3.5 text-white focus:border-lime-400 focus:outline-none";
-
-function UsageMeter({ label, used, limit }: { label: string; used: number; limit: number }) {
-  const pct = Math.min(100, (used / Math.max(1, limit)) * 100);
-  return (
-    <div>
-      <div className="mb-1 flex justify-between text-sm">
-        <span className="text-mist-100">{label}</span>
-        <span className="text-mist-400">{Math.max(0, limit - used)} left</span>
-      </div>
-      <div className="h-1.5 rounded-full bg-navy-700" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used}>
-        <div className="h-full rounded-full bg-lime-400" style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  );
-}
 
 export function ProfileSettings() {
   const { profile, user, updateProfileData, signOut } = useAuth();
@@ -119,19 +105,9 @@ export function ProfileSettings() {
       </section>
 
       <section aria-labelledby="usage-h" className="space-y-4 rounded-[var(--radius-card)] border border-navy-700 bg-navy-850 p-5">
-        <h2 id="usage-h" className="font-display text-sm font-bold uppercase tracking-widest text-mist-400">Today&apos;s practice allowance</h2>
+        <h2 id="usage-h" className="font-display text-sm font-bold uppercase tracking-widest text-mist-400">Plan &amp; usage limits</h2>
         {usage.data ? (
-          <>
-            <UsageMeter label="Practice sessions" used={usage.data.usage.used.sessions} limit={usage.data.usage.limits.sessions} />
-            <UsageMeter label="Answers" used={usage.data.usage.used.answers} limit={usage.data.usage.limits.answers} />
-            <UsageMeter label="Listen-aloud" used={usage.data.usage.used.tts} limit={usage.data.usage.limits.tts} />
-            {usage.data.usage.bonusSessions > 0 ? (
-              <p className="rounded-2xl bg-lime-400/10 px-3 py-2 text-sm text-lime-300">
-                🎁 {usage.data.usage.bonusSessions} bonus {usage.data.usage.bonusSessions === 1 ? "call" : "calls"} saved. Used after today&apos;s free calls run out.
-              </p>
-            ) : null}
-            <p className="text-xs text-mist-500">Resets daily at 00:00 UTC.</p>
-          </>
+          <UsageLimits usage={usage.data.usage} />
         ) : usage.error ? (
           <p className="text-sm text-mist-400">{usage.error}</p>
         ) : (

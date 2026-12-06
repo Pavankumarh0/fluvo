@@ -67,7 +67,19 @@ export function SideNav() {
             <span className="block text-xs text-mist-400">Invite friends · free calls</span>
           </span>
         </Link>
-        <Link href="/pricing" className="block px-3 text-xs text-mist-500 hover:text-mist-300">Plans &amp; pricing</Link>
+        <Link
+          href="/upgrade"
+          aria-current={isActive("/upgrade") ? "page" : undefined}
+          className="btn-sheen flex items-center justify-between rounded-2xl bg-gradient-to-r from-lime-400/15 to-transparent px-3 py-2.5 ring-1 ring-lime-400/30 transition hover:ring-lime-400/60"
+        >
+          <span>
+            <span className="block text-sm font-bold text-lime-300">Upgrade</span>
+            <span className="block text-xs text-mist-400">Plans &amp; usage limits</span>
+          </span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-lime-400)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
+        </Link>
       </div>
     </aside>
   );

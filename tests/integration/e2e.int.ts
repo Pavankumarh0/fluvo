@@ -91,7 +91,7 @@ describe.skipIf(!up || !API_KEY)(`E2E journey against ${BASE}`, () => {
   });
 
   it("serves every page route", async () => {
-    for (const p of ["/", "/welcome", "/signin", "/onboarding", "/home", "/practice/new", "/history", "/progress", "/profile"]) {
+    for (const p of ["/", "/welcome", "/signin", "/onboarding", "/home", "/practice/new", "/history", "/progress", "/profile", "/upgrade"]) {
       const res = await fetch(`${BASE}${p}`);
       expect(res.status, p).toBe(200);
     }
@@ -118,6 +118,9 @@ describe.skipIf(!up || !API_KEY)(`E2E journey against ${BASE}`, () => {
   });
 
   it("creates a practice session with questions", async () => {
+    // The journey below makes more calls than Free allows in one window; test as a Sprint user.
+    await adminDb().doc(`users/${UID}`).set({ plan: { id: "sprint", until: new Date(Date.now() + 86_400_000) } }, { merge: true });
+    expect((await json<{ usage: { plan: string } }>(await call("/api/usage"))).usage.plan).toBe("sprint");
     const { session } = await json<{ session: { id: string; questions: { id: string; text: string }[] } }>(
       await call("/api/sessions", { method: "POST", body: JSON.stringify({ role: "customer_support", interviewType: "hr", questionCount: 3 }) }),
     );
@@ -301,4 +304,55 @@ describe.skipIf(!up || !API_KEY)(`E2E journey against ${BASE}`, () => {
     const usage = await json<{ usage: { bonusSessions: number } }>(await as("/api/usage"));
     expect(usage.usage.bonusSessions).toBe(2);
   }, 150_000);
+
+  it("enforces usage windows: limit with reset time, bonus fallback, rolling reset, upgrade interest", async () => {
+    type Usage = {
+      usage: {
+        plan: string;
+        window: { hours: number; resetsAt: string | null; limits: { sessions: number }; used: { sessions: number } };
+        weekly: { limit: number; used: number; resetsAt: string | null };
+        bonusSessions: number;
+        upgradeInterest: boolean;
+      };
+    };
+    const friend = await idTokenFor(FRIEND_UID, "E2E Friend");
+    const as = (path: string, init: RequestInit = {}) =>
+      fetch(`${BASE}${path}`, { ...init, headers: { Authorization: `Bearer ${friend}`, "Content-Type": "application/json", ...init.headers } });
+    const start = () => as("/api/sessions", { method: "POST", body: JSON.stringify({ role: "customer_support", interviewType: "hr", questionCount: 3 }) });
+    const profileRef = adminDb().doc(`users/${FRIEND_UID}`);
+
+    // The friend (Free) used both calls of this window in the referral test.
+    await profileRef.set({ bonusSessions: 0 }, { merge: true });
+    const before = await json<Usage>(await as("/api/usage"));
+    expect(before.usage.plan).toBe("free");
+    expect(before.usage.window.used.sessions).toBe(before.usage.window.limits.sessions);
+    expect(before.usage.weekly.used).toBe(2);
+    const resetsIn = new Date(before.usage.window.resetsAt ?? 0).getTime() - Date.now();
+    expect(resetsIn).toBeGreaterThan(before.usage.window.hours * 3_600_000 - 10 * 60_000);
+
+    const blocked = await start();
+    expect(blocked.status).toBe(429);
+    const body = (await blocked.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("limit_reached");
+    expect(body.error.message).toMatch(/Resets in \d+ h/);
+    expect(body.error.message).toContain("Upgrade");
+
+    // A bonus call is spent once the window is full.
+    await profileRef.set({ bonusSessions: 1 }, { merge: true });
+    expect((await start()).status).toBe(201);
+    expect((await json<Usage>(await as("/api/usage"))).usage.bonusSessions).toBe(0);
+
+    // When the window has expired, the next call opens a fresh one; the week keeps counting.
+    await adminDb().doc(`users/${FRIEND_UID}/usage/window`).set({ start: Date.now() - 6 * 3_600_000 }, { merge: true });
+    expect((await start()).status).toBe(201);
+    const fresh = await json<Usage>(await as("/api/usage"));
+    expect(fresh.usage.window.used.sessions).toBe(1);
+    expect(fresh.usage.weekly.used).toBe(3);
+
+    // Upgrade: interest is recorded; arbitrary plans are refused.
+    expect((await as("/api/upgrade/interest", { method: "POST", body: JSON.stringify({ plan: "pro" }) })).status).toBe(400);
+    await json(await as("/api/upgrade/interest", { method: "POST", body: JSON.stringify({ plan: "sprint" }) }));
+    expect((await json<Usage>(await as("/api/usage"))).usage.upgradeInterest).toBe(true);
+    expect((await profileRef.get()).get("plan")).toBeUndefined(); // asking never grants a plan
+  }, 60_000);
 });

@@ -7,6 +7,7 @@ import { RolePicker } from "@/components/role-picker";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { InlineError } from "@/components/ui/states";
+import { LimitNotice, isLimitError } from "@/components/usage-limits";
 import { INTERVIEW_TYPES, QUESTION_COUNTS, type InterviewTypeId, type QuestionCount, type RoleId } from "@/config/options";
 import { api, errorMessage } from "@/lib/api-client";
 import type { SessionDetail } from "@/lib/types";
@@ -20,12 +21,14 @@ export function PracticeSetup({ initialType, initialCount }: { initialType?: str
   const [count, setCount] = useState<QuestionCount>(QUESTION_COUNTS.find((n) => String(n) === initialCount) ?? 3);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [limited, setLimited] = useState(false);
 
 
   async function start() {
     if (!role) return;
     setCreating(true);
     setError(null);
+    setLimited(false);
     try {
       const { session } = await api.send<{ session: SessionDetail }>("/api/sessions", "POST", {
         role,
@@ -35,6 +38,7 @@ export function PracticeSetup({ initialType, initialCount }: { initialType?: str
       router.push(`/practice/${session.id}`);
     } catch (err) {
       setError(errorMessage(err));
+      setLimited(isLimitError(err));
       setCreating(false);
     }
   }
@@ -91,7 +95,7 @@ export function PracticeSetup({ initialType, initialCount }: { initialType?: str
       </section>
 
       <div className="space-y-3">
-        <InlineError message={error} />
+        {limited && error ? <LimitNotice message={error} /> : <InlineError message={error} />}
         <Button size="lg" className="w-full" disabled={!role} loading={creating} onClick={start}>
           {creating ? "Preparing questions" : "Start interview"} <span aria-hidden>→</span>
         </Button>

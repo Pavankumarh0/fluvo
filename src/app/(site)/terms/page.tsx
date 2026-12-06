@@ -37,7 +37,7 @@ export default function TermsPage() {
       <section>
         <h2>Fair use</h2>
         <p>
-          Free use has daily limits. Don&apos;t try to get around them, overload the service, reverse-engineer it, or use
+          Each plan has usage limits that reset over time. Don&apos;t try to get around them, overload the service, reverse-engineer it, or use
           it to record other people without their consent. We may suspend accounts that misuse the service.
         </p>
       </section>

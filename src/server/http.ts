@@ -20,7 +20,8 @@ export const errors = {
   badRequest: (message: string, code = "bad_request") => new ApiError(400, code, message),
   rateLimited: (message = "You're going a bit fast. Please wait a moment and try again.") =>
     new ApiError(429, "rate_limited", message, true),
-  quota: (message: string) => new ApiError(429, "daily_limit_reached", message),
+  quota: (message: string) => new ApiError(429, "limit_reached", message),
+  budget: (message: string) => new ApiError(429, "busy", message),
   notConfigured: (what: string) =>
     new ApiError(503, "not_configured", `${what} is not configured on the server yet.`),
 };

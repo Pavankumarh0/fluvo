@@ -104,11 +104,24 @@ export interface Progress {
 }
 
 export interface UsageStatus {
-  date: string;
-  limits: { sessions: number; answers: number; tts: number };
-  /** Extra practice calls earned by inviting friends (used after today's free ones). */
+  plan: "free" | "sprint";
+  /** When a paid plan ends (ISO), null on Free. */
+  planUntil: ISODate | null;
+  /** Claude-style usage window: opens on first use, resets `hours` later. */
+  window: {
+    hours: number;
+    startedAt: ISODate | null;
+    /** null = no open window; the next call starts a fresh one. */
+    resetsAt: ISODate | null;
+    limits: { sessions: number; answers: number; tts: number };
+    used: { sessions: number; answers: number; tts: number };
+  };
+  /** Rolling 7-day cap on practice calls. */
+  weekly: { limit: number; used: number; resetsAt: ISODate | null };
+  /** Extra practice calls earned by inviting friends (used after the window or week runs out). */
   bonusSessions: number;
-  used: { sessions: number; answers: number; tts: number };
+  /** The user asked to be told when paid plans open. */
+  upgradeInterest: boolean;
 }
 
 export interface ApiErrorBody {

@@ -1,19 +1,21 @@
 import "server-only";
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
+import { PLAN_LIMITS, type PlanId } from "@/config/plans";
 import { PLANS, type Plan } from "@/config/pricing";
 import { serverEnv } from "@/server/env";
 
-function freeLimitLine(): string {
-  const n = serverEnv.limits.sessionsPerDay;
-  return `Up to ${n} practice call${n === 1 ? "" : "s"} a day`;
+function limitLine(id: PlanId): string {
+  const l = PLAN_LIMITS[id];
+  const n = l.window.sessions;
+  return `${n} practice call${n === 1 ? "" : "s"} every ${serverEnv.limits.windowHours} hours (up to ${l.weeklySessions} a week)`;
 }
 
 function features(plan: Plan): string[] {
-  return plan.id === "free" ? [freeLimitLine(), ...plan.features] : plan.features;
+  return plan.id === "free" || plan.id === "sprint" ? [limitLine(plan.id), ...plan.features] : plan.features;
 }
 
-/** Plan cards. The free plan's daily limit is read from the server config so the page never overstates it. */
+/** Plan cards. Usage limits are read from the plan config and server env so the page never overstates them. */
 export function PricingCards({ compact = false }: { compact?: boolean }) {
   const plans = compact ? PLANS.filter((p) => p.id !== "campus") : PLANS;
   return (

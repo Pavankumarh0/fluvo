@@ -9,6 +9,7 @@ import { SessionCard } from "@/components/session-card";
 import { ButtonLink } from "@/components/ui/button";
 import { scoreTone } from "@/components/ui/score";
 import { EmptyState, ErrorState, SkeletonCard } from "@/components/ui/states";
+import { PlanBadge, callsLeft, resetLabel, useNow } from "@/components/usage-limits";
 import { INTERVIEWER } from "@/config/interviewer";
 import { FOCUS_AREAS, INTERVIEW_TYPES, ROLES, SCORE_DIMENSIONS, labelFor } from "@/config/options";
 import { useApi } from "@/hooks/use-api";
@@ -135,40 +136,63 @@ function SkillsCard({ progress, ms }: { progress: Progress | null; ms: number })
 }
 
 function GoalRing({ usage, ms }: { usage: UsageStatus | null; ms: number }) {
-  const done = Math.min(1, usage?.used.sessions ?? 0);
-  const left = usage ? Math.max(0, usage.limits.sessions - usage.used.sessions) + usage.bonusSessions : null;
+  const now = useNow();
+  const limit = usage ? Math.max(1, usage.window.limits.sessions) : 1;
+  const used = usage ? Math.min(limit, usage.window.used.sessions) : 0;
+  const left = usage ? callsLeft(usage) : null;
+  const frac = used / limit;
   const R = 34;
   const C = 2 * Math.PI * R;
+  const out = left === 0;
   return (
-    <section className="ring-gradient animate-fade-up flex items-center gap-4 rounded-[2rem] bg-navy-850 p-5" style={delay(ms)} aria-labelledby="goal-h">
-      <svg width="84" height="84" viewBox="0 0 84 84" className="shrink-0 -rotate-90" aria-hidden>
-        <circle cx="42" cy="42" r={R} fill="none" stroke="var(--color-navy-700)" strokeWidth="8" />
-        <circle
-          cx="42"
-          cy="42"
-          r={R}
-          fill="none"
-          stroke="var(--color-lime-400)"
-          strokeWidth="8"
-          strokeLinecap="round"
-          strokeDasharray={`${C * Math.max(done, 0.02)} ${C}`}
-          className="draw-now"
-          style={{ ["--len" as string]: `${C * Math.max(done, 0.02)}`, animationDelay: `${ms + 200}ms` }}
-        />
-      </svg>
-      <div>
-        <h2 id="goal-h" className="font-display text-base font-bold text-white">
-          {done >= 1 ? "Daily goal done ✓" : "Today's goal: 1 call"}
-        </h2>
-        <p className="mt-1 text-xs leading-snug text-mist-400">
-          {done >= 1 ? "Nice. One call a day keeps your answers sharp." : "Ten minutes with Asha keeps your streak alive."}
-        </p>
-        {left != null ? (
-          <p className="mt-2 text-xs font-semibold text-lime-400">
-            {left} {left === 1 ? "call" : "calls"} left today{usage && usage.bonusSessions > 0 ? ` (incl. ${usage.bonusSessions} bonus)` : ""}
+    <section className="ring-gradient animate-fade-up rounded-[2rem] bg-navy-850 p-5" style={delay(ms)} aria-labelledby="goal-h">
+      <div className="flex items-center gap-4">
+        <svg width="84" height="84" viewBox="0 0 84 84" className="shrink-0 -rotate-90" aria-hidden>
+          <circle cx="42" cy="42" r={R} fill="none" stroke="var(--color-navy-700)" strokeWidth="8" />
+          <circle
+            cx="42"
+            cy="42"
+            r={R}
+            fill="none"
+            stroke={out ? "var(--color-warning)" : "var(--color-lime-400)"}
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={`${C * Math.max(frac, 0.02)} ${C}`}
+            className="draw-now"
+            style={{ ["--len" as string]: `${C * Math.max(frac, 0.02)}`, animationDelay: `${ms + 200}ms` }}
+          />
+        </svg>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h2 id="goal-h" className="font-display text-base font-bold text-white">
+              {left == null ? "Your practice limit" : out ? "Limit reached" : `${left} ${left === 1 ? "call" : "calls"} left`}
+            </h2>
+            {usage ? <PlanBadge plan={usage.plan} /> : null}
+          </div>
+          <p className="mt-1 text-xs leading-snug text-mist-400">
+            {usage ? `${used} of ${limit} used this ${usage.window.hours}-hour window` : "Loading your allowance…"}
+            {usage && usage.bonusSessions > 0 ? ` · ${usage.bonusSessions} bonus` : ""}
           </p>
-        ) : null}
+          {usage ? (
+            <p className="mt-2 text-xs font-semibold text-lime-400">
+              {out && usage.weekly.used >= usage.weekly.limit
+                ? resetLabel(usage.weekly.resetsAt, now)
+                : resetLabel(usage.window.resetsAt, now, `${usage.window.hours}-hour window starts on your next call`)}
+            </p>
+          ) : null}
+        </div>
       </div>
+      {usage?.plan === "free" ? (
+        <Link
+          href="/upgrade"
+          className={`mt-4 flex items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+            out ? "btn-sheen bg-lime-400 text-navy-900 hover:bg-lime-300" : "bg-navy-800 text-mist-100 ring-1 ring-navy-600 hover:bg-navy-700"
+          }`}
+        >
+          <span>{out ? "Keep practising with Sprint" : "Want more calls?"}</span>
+          <span className="font-bold">Upgrade →</span>
+        </Link>
+      ) : null}
     </section>
   );
 }
@@ -204,6 +228,11 @@ export function Home() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {u?.plan === "free" ? (
+            <Link href="/upgrade" className="hidden rounded-full bg-lime-400 px-3 py-1.5 text-sm font-bold text-navy-900 transition-colors hover:bg-lime-300 sm:inline">
+              Upgrade
+            </Link>
+          ) : null}
           {u && u.bonusSessions > 0 ? (
             <span className="hidden rounded-full bg-lime-400/10 px-3 py-1.5 text-sm font-semibold text-lime-300 ring-1 ring-lime-400/30 sm:inline">🎁 {u.bonusSessions} bonus</span>
           ) : null}

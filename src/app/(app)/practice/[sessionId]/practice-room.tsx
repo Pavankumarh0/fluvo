@@ -9,6 +9,7 @@ import { SpeakButton } from "@/components/speak-button";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ScoreRing, scoreTone } from "@/components/ui/score";
 import { ErrorState, InlineError, LoadingScreen, Spinner } from "@/components/ui/states";
+import { LimitNotice, isLimitError } from "@/components/usage-limits";
 import { RECORDING } from "@/config/options";
 import { useApi } from "@/hooks/use-api";
 import { useRecorder } from "@/hooks/use-recorder";
@@ -54,7 +55,7 @@ function Room({ initial, sessionId }: { initial: SessionDetail; sessionId: strin
   const [phase, setPhase] = useState<Phase>(() => (firstUnanswered(initial) === -1 ? "summary" : "answer"));
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [viewAttemptId, setViewAttemptId] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<{ message: string; canResubmit: boolean } | null>(null);
+  const [submitError, setSubmitError] = useState<{ message: string; canResubmit: boolean; limit?: boolean } | null>(null);
   const [evalError, setEvalError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   // Conversational interview by default; "coach" = tap-to-record with feedback after each answer.
@@ -102,7 +103,7 @@ function Room({ initial, sessionId }: { initial: SessionDetail; sessionId: strin
       await evaluate(transcribed);
     } catch (err) {
       const canResubmit = err instanceof ClientApiError ? err.retryable || err.status === 0 : true;
-      setSubmitError({ message: errorMessage(err), canResubmit });
+      setSubmitError({ message: errorMessage(err), canResubmit, limit: isLimitError(err) });
       setPhase("answer");
     }
   }
@@ -273,7 +274,7 @@ function Room({ initial, sessionId }: { initial: SessionDetail; sessionId: strin
                 <audio controls src={recorder.recording.url} className="w-full" aria-label="Play back your answer" />
                 <p className="mt-3 text-xs text-mist-500">Listen back before submitting. Happy with it?</p>
               </div>
-              <InlineError message={submitError?.message ?? null} />
+              {submitError?.limit ? <LimitNotice message={submitError.message} /> : <InlineError message={submitError?.message ?? null} />}
               <div className={`grid gap-3 ${submitError && !submitError.canResubmit ? "grid-cols-1" : "grid-cols-2"}`}>
                 <Button variant="secondary" size="lg" onClick={retryQuestion}>Record again</Button>
                 {submitError && !submitError.canResubmit ? null : (
@@ -338,7 +339,9 @@ function Room({ initial, sessionId }: { initial: SessionDetail; sessionId: strin
                 )}
               </div>
               {recorder.error ? <div className="mt-2 w-full"><InlineError message={recorder.error} /></div> : null}
-              {submitError && !recorder.recording ? <div className="mt-2 w-full"><InlineError message={submitError.message} /></div> : null}
+              {submitError && !recorder.recording ? (
+                <div className="mt-2 w-full">{submitError.limit ? <LimitNotice message={submitError.message} /> : <InlineError message={submitError.message} />}</div>
+              ) : null}
               {questionAttempts.length ? (
                 <button type="button" onClick={() => goTo(index)} className="mt-4 text-sm font-semibold text-lime-400 hover:underline">
                   View previous feedback

@@ -79,7 +79,7 @@ retry and compare.
   images (`opengraph-image.tsx`) are all included. App screens are `noindex` and disallowed in robots.
 - Set `NEXT_PUBLIC_SITE_URL` to the production domain so canonical URLs point to it.
 - Page copy lives in `src/config/site.ts`. Plans and prices live in `src/config/pricing.ts`:
-  Free is live (its daily limit is read from `LIMIT_SESSIONS_PER_DAY`), and paid plans show "Coming soon"
+  Free is live (its usage limits come from `src/config/plans.ts`), and paid plans show "Coming soon"
   until payments exist.
 - `/pricing` and `/for-colleges` (a page for placement cells; set `NEXT_PUBLIC_SUPPORT_EMAIL` to show the contact button).
 
@@ -147,8 +147,22 @@ as `priya` are rejected by v4.
 
 ### 4. Limits and budget
 
-`LIMIT_*` sets per-user daily quotas. `GLOBAL_DAILY_BUDGET_USD` is a hard stop on all AI
-calls once the day's estimated spend reaches that amount.
+Usage limits work like Claude's. A user's first call opens a usage window of
+`LIMIT_WINDOW_HOURS` hours (default 5). Calls, answers and listen-aloud are counted against
+that window, and a rolling 7-day cap on calls also applies. Once the window expires, the next
+call opens a fresh one.
+
+- Per-plan numbers live in `src/config/plans.ts`: Free and Sprint.
+- Bonus calls from referrals are spent only after the window or the week runs out.
+- A refused request returns `429 limit_reached` with "Resets in …". The app shows that together
+  with an Upgrade button.
+- The plan is stored on `users/{uid}.plan` as `{ id, until }`. Only `grantPlan()` in
+  `src/server/services/billing.ts` sets it.
+- `grantPlan()` is meant for a verified payment webhook. Payments are not wired up yet:
+  `/upgrade` records "notify me" interest (`users/{uid}.upgradeInterest`) and charges nothing.
+
+`LIMIT_REQUESTS_PER_MINUTE` is a per-instance burst guard. `GLOBAL_DAILY_BUDGET_USD` is a hard
+stop on all AI calls once the day's estimated spend reaches that amount.
 
 ## Verification status
 

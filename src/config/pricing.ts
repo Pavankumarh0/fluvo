@@ -50,7 +50,6 @@ export const PLANS: Plan[] = [
     pitch: "An interview coming up? Go all in for two weeks.",
     features: [
       "Everything in Free",
-      "More practice calls every day",
       "Longer 8-question mock interviews",
       "Questions tailored to a job description you paste",
       "Downloadable feedback report",
@@ -93,11 +92,15 @@ export const PLANS: Plan[] = [
 export const PRICING_FAQS: { q: string; a: string }[] = [
   {
     q: "Is the free plan really free?",
-    a: "Yes. No card, no trial that runs out. The free plan has a daily practice limit so we can keep it free for everyone.",
+    a: "Yes. No card, no trial that runs out. The free plan has a usage limit that resets every few hours, like a phone data pack that refills, so we can keep it free for everyone.",
   },
   {
     q: "When will paid plans be available?",
     a: "Interview Sprint and Pro are coming soon. Until then, every feature that exists today is on the free plan.",
+  },
+  {
+    q: "How do the usage limits work?",
+    a: "Your first practice call opens a usage window. When the window's calls are used up, you can practise again once it resets, a few hours later. The app always shows when that is. There is also a weekly cap so we can keep costs low. Interview Sprint raises both limits.",
   },
   {
     q: "Will my practice history carry over to a paid plan?",
@@ -105,7 +108,7 @@ export const PRICING_FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Can I get more free practice calls?",
-    a: "Yes. Invite friends from your profile. When a friend joins with your link and finishes their first practice call, you get 3 bonus calls and they get 2. Bonus calls are used after your daily free calls run out.",
+    a: "Yes. Invite friends from your profile. When a friend joins with your link and finishes their first practice call, you get 3 bonus calls and they get 2. Bonus calls are used after your current window or weekly calls run out.",
   },
   {
     q: "Do you offer plans for colleges?",
